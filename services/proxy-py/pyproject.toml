@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trace-vault-proxy-py"
+version = "0.1.0"
+description = "TraceVault OpenAI-compatible policy proxy (Python FastAPI port of the Rust axum proxy) used for the Step 4 Rust-vs-Python overhead benchmark."
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi==0.115.*",
+    "uvicorn[standard]==0.32.*",
+    "pydantic==2.10.*",
+    "pydantic-settings==2.6.*",
+    "httpx==0.28.*",
+    "regex==2024.11.*",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==8.3.*",
+    "pytest-asyncio==0.23.*",
+    "ruff==0.8.*",
+    "black==24.10.*",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
