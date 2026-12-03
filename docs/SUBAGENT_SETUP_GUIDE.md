@@ -71,7 +71,7 @@ The primary `build` agent is the orchestrator. It must not perform heavy multi-f
 - explicit outputs and verification commands;
 - no shared mutable files unless a later task explicitly serializes them.
 
-**Worktree isolation for parallel tasks** (the pattern that works here):
+**Worktree isolation for parallel tasks** — HARD RULE: use a worktree ONLY when the work needs its own branch (parallel writers / feature or hotfix branches); otherwise work directly in the single main folder. Remove each worktree (`git worktree remove --force <path>`) and delete its branch (`git branch -d <branch>`) immediately after merging. (The pattern that works here:)
 
 ```bash
 git worktree add ../<slug>-t2 HEAD -q      # one worktree per parallel task

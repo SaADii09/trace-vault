@@ -54,9 +54,11 @@ Delegation order:
 When `planner` identifies independent work units, launch multiple `coder` or `fast-worker` subagents in parallel. Every parallel task must have:
 
 - A unique agent purpose.
-- A strict, non-overlapping file scope (use isolated `git worktree` directories when running parallel writers, then merge sequentially and run the verification gate after every merge).
+- A strict, non-overlapping file scope.
 - Explicit outputs and verification commands.
 - No shared mutable files unless a later task explicitly serializes them.
+
+**HARD RULE — Worktree Policy (set 2026-12-03):** Use a separate `git worktree` ONLY when the work needs its own branch (parallel writers, feature or hotfix branches). Otherwise, work directly in the single main working folder — do not spin up a worktree. Never leave unused worktrees around: remove the worktree (`git worktree remove --force <path>`) and delete its branch (`git branch -d <branch>`) immediately after merging. Parallel branch work still merges sequentially into main with the verification gate after every merge.
 
 ## Autonomous Verification Loop
 
