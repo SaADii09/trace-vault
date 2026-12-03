@@ -124,13 +124,13 @@ async fn chat_completions(
         ));
     }
 
-    // Enforce the per-tenant budget (in-memory tracker; placeholder
-    // tokens -> micro-cents rate until Step 2 adds real pricing).
+    // Enforce the per-tenant budget (Step 1 placeholder call shape until
+    // Step 5 of the plan wires real model pricing into the handler).
     let estimated_tokens = (prompt_chars as u64 / 4).max(1);
     if let Err(exceeded) = state
         .policy
         .budget()
-        .check_and_consume(&tenant, estimated_tokens)
+        .check_and_consume_estimated_tokens(&tenant, estimated_tokens)
     {
         return Err((
             StatusCode::TOO_MANY_REQUESTS,
