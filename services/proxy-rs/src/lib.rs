@@ -3,11 +3,14 @@
 //! integration tests.
 
 pub mod budget;
+pub mod live_upstream;
 pub mod mcp;
 pub mod mock_upstream;
 pub mod policy;
 pub mod redact;
 pub mod traces;
+
+use crate::live_upstream::{LiveOpenAIUpstream, LiveUpstreamError};
 
 use std::sync::Arc;
 
@@ -26,7 +29,9 @@ use crate::mock_upstream::MockOpenAIUpstream;
 use crate::policy::PolicyEngine;
 #[cfg(feature = "upstash")]
 use crate::traces::upstash::UpstashTraceStore;
-use crate::traces::{InMemoryTraceStore, SqlxTraceStore, TraceQuery, TraceRecord, TraceStore};
+use crate::traces::{
+    InMemoryTraceStore, SqlxTraceStore, TraceQuery, TraceRecord, TraceStore, TraceVaultMeta,
+};
 
 /// Connection string echoed by `/health` and `/v1/policies` once the
 /// credentials are stripped, so operators can confirm which backend is live
@@ -55,13 +60,16 @@ pub struct AppState {
     pub trace_store_url: Option<String>,
     /// Deterministic mock OpenAI upstream.
     pub mock: MockOpenAIUpstream,
+    /// Live OpenAI upstream, active only in `CHRONOS_MOCK_UPSTREAM=false`
+    /// mode and only when `OPENAI_API_KEY` is configured.
+    pub live: Option<LiveOpenAIUpstream>,
 }
 
 impl AppState {
     /// Step 2 default state: mock upstream, in-memory traces, default
     /// per-tenant budget.
     pub fn new_default() -> Self {
-        Self::with_traces(Arc::new(InMemoryTraceStore::new()), "in_memory", None)
+        Self::with_traces(Arc::new(InMemoryTraceStore::new()), "in_memory", None, None)
     }
 
     /// Assemble state over an explicit trace-store choice.
@@ -69,6 +77,7 @@ impl AppState {
         traces: Arc<dyn TraceStore>,
         backend: &'static str,
         url: Option<String>,
+        live: Option<LiveOpenAIUpstream>,
     ) -> Self {
         Self {
             mock_upstream: true,
@@ -79,6 +88,7 @@ impl AppState {
             trace_store_backend: backend,
             trace_store_url: url,
             mock: MockOpenAIUpstream::new(),
+            live,
         }
     }
 
@@ -89,6 +99,13 @@ impl AppState {
     /// 2. feature `upstash` + Upstash REST credentials → `UpstashTraceStore`
     /// 3. otherwise → `InMemoryTraceStore`
     pub async fn new_from_env(mock_upstream: bool) -> Self {
+        // Live forwarding only exists when mock mode is off AND a key is present.
+        let live = if mock_upstream {
+            None
+        } else {
+            LiveOpenAIUpstream::from_env()
+        };
+
         let mut state = match std::env::var("DATABASE_URL") {
             Ok(url) if !url.is_empty() => match SqlxTraceStore::new(&url).await {
                 Ok(store) => {
@@ -98,7 +115,12 @@ impl AppState {
                         dialect = backend,
                         "trace store selected from DATABASE_URL"
                     );
-                    Self::with_traces(Arc::new(store), backend, Some(sanitized_store_url(&url)))
+                    Self::with_traces(
+                        Arc::new(store),
+                        backend,
+                        Some(sanitized_store_url(&url)),
+                        live,
+                    )
                 }
                 Err(error) => {
                     tracing::warn!(
@@ -125,7 +147,7 @@ impl AppState {
                 target: "trace_vault::traces",
                 "upstash trace store selected from the environment"
             );
-            return Self::with_traces(Arc::new(store), "upstash", Some(url));
+            return Self::with_traces(Arc::new(store), "upstash", Some(url), None);
         }
         Self::new_default()
     }
@@ -153,6 +175,24 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/v1/traces", get(list_traces))
         .route("/v1/policies", get(list_policies))
         .with_state(state)
+}
+
+/// Which upstream serves a chat completion.
+enum Upstream {
+    /// Deterministic local mock (zero cost, no network).
+    Mock,
+    /// Live OpenAI-compatible upstream.
+    Live(LiveOpenAIUpstream),
+}
+
+impl Upstream {
+    /// Produce the completion response (mock) or forward it live.
+    async fn complete(&self, request: &Value) -> Result<Value, LiveUpstreamError> {
+        match self {
+            Self::Mock => Ok(MockOpenAIUpstream::new().respond(request)),
+            Self::Live(live) => live.chat_completions(request).await,
+        }
+    }
 }
 
 /// `GET /health` — liveness plus the current mode.
@@ -206,18 +246,27 @@ async fn chat_completions(
         "secret scan complete"
     );
 
-    if !state.mock_upstream {
-        // Honest stub: live forwarding (reqwest) lands in Step 3.
-        return Err((
-            StatusCode::NOT_IMPLEMENTED,
-            Json(json!({
-                "error": {
-                    "type": "not_implemented",
-                    "message": "live upstream forwarding lands in Step 3; run with CHRONOS_MOCK_UPSTREAM=true",
-                }
-            })),
-        ));
-    }
+    // Resolve the upstream before spending any budget: mock mode uses the
+    // deterministic local upstream, live mode needs a configured client, and
+    // neither means an honest 501 (never a panic, plan §6).
+    let upstream = if state.mock_upstream {
+        Upstream::Mock
+    } else {
+        match &state.live {
+            Some(live) => Upstream::Live(live.clone()),
+            None => {
+                return Err((
+                    StatusCode::NOT_IMPLEMENTED,
+                    Json(json!({
+                        "error": {
+                            "type": "not_implemented",
+                            "message": "live upstream forwarding requires OPENAI_API_KEY; run with CHRONOS_MOCK_UPSTREAM=true",
+                        }
+                    })),
+                ));
+            }
+        }
+    };
 
     // Enforce the per-tenant budget with real model pricing: the prompt
     // tokens are priced before the request proceeds (completion-token
@@ -243,22 +292,101 @@ async fn chat_completions(
         ));
     }
 
-    state
-        .traces
-        .record(TraceRecord::new(
-            tenant.clone(),
-            "chat.completions",
-            "mock chat completion (Step 2 policy engine)",
-        ))
-        .await;
+    // Forward (or answer locally), then reconcile the completion tokens
+    // against the budget using the usage the upstream actually reported.
+    let mut response = match upstream.complete(&body).await {
+        Ok(response) => response,
+        Err(error) => {
+            let status = error.status_code();
+            tracing::warn!(
+                target: "trace_vault::chat",
+                %status,
+                error = %error,
+                "upstream failure"
+            );
+            return Err((
+                status,
+                Json(json!({
+                    "error": {
+                        "type": if status == StatusCode::UNAUTHORIZED {
+                            "upstream_unauthorized"
+                        } else if status == StatusCode::TOO_MANY_REQUESTS {
+                            "upstream_rate_limited"
+                        } else {
+                            "upstream_error"
+                        },
+                        "message": error.to_string(),
+                    }
+                })),
+            ));
+        }
+    };
 
-    let mut response = state.mock.respond(&body);
+    let completion_tokens = response
+        .get("usage")
+        .and_then(|usage| usage.get("completion_tokens"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+
+    // Post-flight reconciliation: charge the real completion tokens. An
+    // overage must never fail a response the caller already received — it is
+    // logged and recorded in the trace metadata instead (plan §3.3).
+    let overage_microcents =
+        match state
+            .policy
+            .budget()
+            .check_and_consume(&tenant, &model, 0, completion_tokens)
+        {
+            Ok(()) => 0,
+            Err(exceeded) => {
+                tracing::warn!(
+                    target: "trace_vault::budget",
+                    tenant = %tenant,
+                    consumed_microcents = exceeded.consumed_microcents,
+                    requested_microcents = exceeded.requested_microcents,
+                    limit_microcents = exceeded.limit_microcents,
+                    "budget reconciliation overage; response not failed"
+                );
+                exceeded.requested_microcents
+            }
+        };
+
+    let trace = TraceRecord::new(
+        tenant.clone(),
+        "chat.completions",
+        format!(
+            "chat completion via {}",
+            if state.mock_upstream { "mock" } else { "live" }
+        ),
+    );
+    let trace_id = trace.id;
+    let total_cost_microcents =
+        BudgetTracker::compute_cost(&model, prompt_tokens, completion_tokens).unwrap_or(0);
+
     response["tracevault"] = json!({
         "tenant": tenant,
         "model": model,
         "secret_matches_redacted": report.matches.len(),
         "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_cost_microcents": total_cost_microcents,
+        "trace_id": trace_id.to_string(),
     });
+
+    state
+        .traces
+        .record(TraceRecord {
+            tracevault_meta: TraceVaultMeta::chat(
+                &model,
+                report.matches.len(),
+                prompt_tokens,
+                completion_tokens,
+                total_cost_microcents,
+            )
+            .with_budget_overage_microcents(overage_microcents),
+            ..trace
+        })
+        .await;
 
     Ok(Json(response))
 }
