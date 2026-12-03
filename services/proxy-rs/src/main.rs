@@ -1,12 +1,14 @@
 //! `trace-vault-proxy` — TraceVault OpenAI-compatible policy proxy.
 //!
-//! Step 1 scaffold (see `docs/superpowers/plans/2026-12-03-step1-trace-vault.md`):
-//! - axum router with stub handlers for `/health`, `/v1/chat/completions`,
+//! Step 2 state (see `docs/superpowers/plans/2026-12-03-step2-trace-vault.md`):
+//! - axum router with handlers for `/health`, `/v1/chat/completions`,
 //!   `/v1/mcp/intercept`, `/v1/traces`, and `/v1/policies`.
+//! - Policy engine active: secret redaction, shell/SQL denylists, MCP
+//!   tool-call rules, and per-tenant budgets.
 //! - Deterministic mock upstream gated by `CHRONOS_MOCK_UPSTREAM`
 //!   (default `true`) so local runs never hit the network.
-//! - Honest `unimplemented!()` stubs where logic lands in Steps 2-3
-//!   (denylist evaluation, live upstream forwarding, SQLite trace store).
+//! - Honest `unimplemented!()` stubs remain only where logic lands in
+//!   Step 3 (live upstream forwarding, SQLite trace store).
 
 mod budget;
 mod mcp;
@@ -29,6 +31,7 @@ use serde_json::{json, Value};
 use tracing_subscriber::EnvFilter;
 
 use crate::budget::{BudgetTracker, DEFAULT_TENANT, DEFAULT_TOKEN_BUDGET_MICROCENTS};
+use crate::mcp::intercept as mcp_intercept_tool_call;
 use crate::mcp::{JsonRpcRequest, JsonRpcResponse};
 use crate::mock_upstream::MockOpenAIUpstream;
 use crate::policy::PolicyEngine;
@@ -76,7 +79,7 @@ async fn health(State(state): State<Arc<AppState>>) -> Json<Value> {
         "status": "ok",
         "service": "trace-vault-proxy",
         "mock_upstream": state.mock_upstream,
-        "step": "1-scaffold",
+        "step": "2-policy-engine",
     }))
 }
 
@@ -165,11 +168,12 @@ async fn chat_completions(
     Ok(Json(response))
 }
 
-/// `POST /v1/mcp/intercept` — parses a JSON-RPC 2.0 envelope and answers
-/// with an explicit stub decision. Policy interception lands in Step 2 (see
-/// `mcp::intercept` and `policy::PolicyEngine::evaluate`).
+/// `POST /v1/mcp/intercept` — parses a JSON-RPC 2.0 envelope and applies
+/// tool-call policy via `mcp::intercept`. The tenant comes from the
+/// `x-tracevault-tenant` header (default tenant when absent).
 async fn mcp_intercept(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(request): Json<JsonRpcRequest>,
 ) -> Result<Json<JsonRpcResponse>, (StatusCode, Json<Value>)> {
     tracing::info!(
@@ -178,27 +182,37 @@ async fn mcp_intercept(
         "POST /v1/mcp/intercept"
     );
 
-    if state.mock_upstream {
-        Ok(Json(JsonRpcResponse {
-            jsonrpc: "2.0".to_string(),
-            id: request.id,
-            result: Some(json!({
-                "stub": true,
-                "note": "MCP tool-call policy interception lands in Step 2; this scaffold only validates the JSON-RPC envelope",
-            })),
-            error: None,
-        }))
-    } else {
-        // Honest stub: MCP interception is not implemented for live mode.
-        Err((
-            StatusCode::NOT_IMPLEMENTED,
+    let tenant = headers
+        .get("x-tracevault-tenant")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or(DEFAULT_TENANT)
+        .to_string();
+
+    match mcp_intercept_tool_call(&request, &state.policy, &tenant) {
+        Ok(response) => {
+            let summary = if response.error.is_some() {
+                "mcp tool call blocked by policy".to_string()
+            } else {
+                format!("mcp intercept: {} passed policy", request.method)
+            };
+            state.traces.record(TraceRecord {
+                id: uuid::Uuid::new_v4(),
+                created_at: chrono::Utc::now(),
+                tenant,
+                kind: "mcp.intercept".to_string(),
+                summary,
+            });
+            Ok(Json(response))
+        }
+        Err(error) => Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({
                 "error": {
-                    "type": "not_implemented",
-                    "message": "MCP interception against a live upstream lands in Step 2/3",
+                    "type": "mcp_intercept_failed",
+                    "message": error.to_string(),
                 }
             })),
-        ))
+        )),
     }
 }
 

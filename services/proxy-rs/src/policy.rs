@@ -300,7 +300,6 @@ impl PolicyEngine {
     /// the payload looks like a shell command) → SQL denylist (when it looks
     /// like a query) → tool-call denylist (when a tool name is present).
     /// The budget gate is caller-side and is not consumed here.
-    #[allow(dead_code)] // wired into mcp::intercept in Step 2 (mcp.rs)
     pub fn evaluate(&self, request: &PolicyRequest) -> PolicyDecision {
         let mut allow = true;
         let mut reasons: Vec<String> = Vec::new();
