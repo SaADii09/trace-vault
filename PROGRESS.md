@@ -8,7 +8,7 @@
 | Step | Title | Status | Notes |
 |---:|---|---|---|
 | 0 | Environment & Toolchain Verification | `complete` | Full toolchain verified 2026-12-03; board Step 0 ack posted to projects/trace-vault |
-| 1 | Monorepo Scaffold & Env Templates | `pending` | |
+| 1 | Monorepo Scaffold & Env Templates | `in_progress` | planner dispatched; scaffold via planner-to-coder chain |
 | 2 | Rust Policy Firewall & Budget Guards | `pending` | |
 | 3 | Axum Proxy, Trace Store & Mock Upstream | `pending` | |
 | 4 | Rust vs Python Proxy Overhead Benchmark | `pending` | |

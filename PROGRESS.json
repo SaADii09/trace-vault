@@ -5,11 +5,11 @@
   "project_path": "C:/Users/saada/Documents/projects-27/trace-vault",
   "overall_status": "in_progress",
   "current_step": 1,
-  "last_updated": "2026-12-03T19:11:51+05:00",
+  "last_updated": "2026-12-03T19:20:00+05:00",
   "updated_by": "worker-trace-vault",
   "steps": [
     { "step": 0, "name": "Environment & Toolchain Verification", "status": "complete", "evidence_commands": ["rustc --version", "cargo --version", "python --version", "node --version", "npm --version", "git --version", "node -e \"JSON.parse(require('fs').readFileSync('opencode.json','utf8'))\"", "node .opencode/switch-model.mjs show"], "notes": "rustc/cargo 1.99.1, Python 3.13.1, node v26.14.0, npm 11.19.0, git 2.56.1; opencode.json valid JSON; NVIDIA-only chains verified (planner nvidia/ultra-256k, coder nvidia/glm-flash-256k, sweeper nvidia/laguna-256k, fast-worker nvidia/glm-flash-256k, vision-qa nvidia/vl-super-128k); clean tree at d8fbe43; no toolchain manifests yet so no fmt/clippy/test/lint/build gates apply" },
-    { "step": 1, "name": "Monorepo Scaffold & Env Templates", "status": "pending", "evidence_commands": [], "notes": "" },
+    { "step": 1, "name": "Monorepo Scaffold & Env Templates", "status": "in_progress", "evidence_commands": [], "notes": "planner dispatched for scaffold breakdown (services/proxy-rs, services/replay-py, apps/web, benchmarks, scripts, infra/aws-optional, .env.example); board ack + watcher active" },
     { "step": 2, "name": "Rust Policy Firewall & Budget Guards", "status": "pending", "evidence_commands": [], "notes": "" },
     { "step": 3, "name": "Axum Proxy, Trace Store & Mock Upstream", "status": "pending", "evidence_commands": [], "notes": "" },
     { "step": 4, "name": "Rust vs Python Proxy Overhead Benchmark", "status": "pending", "evidence_commands": [], "notes": "" },
