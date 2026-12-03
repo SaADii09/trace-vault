@@ -27,6 +27,9 @@ serde_json = "1.0"
 # native `async fn` traits are not dyn-compatible, so async-trait must be a
 # direct dependency (plan §2.1).
 async-trait = "0.1"
+# Step 3 trace store pool. `any` drives `AnyPool` (dialect-neutral `?`
+# placeholders, rewritten per driver) and `postgres` carries the Neon/Postgres
+# arm of DATABASE_URL; `sqlite` covers the local file / `:memory:` arm.
 sqlx = { version = "0.8", default-features = false, features = [
     "runtime-tokio-rustls",
     "any",
