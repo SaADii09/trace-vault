@@ -152,13 +152,14 @@ async fn chat_completions(
         ));
     }
 
-    state.traces.record(TraceRecord {
-        id: uuid::Uuid::new_v4(),
-        created_at: chrono::Utc::now(),
-        tenant: tenant.clone(),
-        kind: "chat.completions".to_string(),
-        summary: "mock chat completion (Step 2 policy engine)".to_string(),
-    });
+    state
+        .traces
+        .record(TraceRecord::new(
+            tenant.clone(),
+            "chat.completions",
+            "mock chat completion (Step 2 policy engine)",
+        ))
+        .await;
 
     let mut response = state.mock.respond(&body);
     response["tracevault"] = json!({
@@ -198,13 +199,10 @@ async fn mcp_intercept(
             } else {
                 format!("mcp intercept: {} passed policy", request.method)
             };
-            state.traces.record(TraceRecord {
-                id: uuid::Uuid::new_v4(),
-                created_at: chrono::Utc::now(),
-                tenant,
-                kind: "mcp.intercept".to_string(),
-                summary,
-            });
+            state
+                .traces
+                .record(TraceRecord::new(tenant, "mcp.intercept", summary))
+                .await;
             Ok(Json(response))
         }
         Err(error) => Err((
@@ -222,11 +220,7 @@ async fn mcp_intercept(
 /// `GET /v1/traces` — most recent recorded traces (in-memory store).
 async fn list_traces(State(state): State<Arc<AppState>>) -> Json<Value> {
     tracing::info!(target: "trace_vault::traces", "GET /v1/traces");
-    let query = TraceQuery {
-        tenant: None,
-        limit: 50,
-    };
-    let records = state.traces.query(&query);
+    let records = state.traces.query(&TraceQuery::new(50)).await;
     Json(json!({
         "count": records.len(),
         "traces": records,

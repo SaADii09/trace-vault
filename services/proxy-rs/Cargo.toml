@@ -18,6 +18,10 @@ reqwest = { version = "0.12", default-features = false, features = [
 tokio = { version = "1.40", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+# Step 3: `TraceStore` is an async trait stored as `Arc<dyn TraceStore>`;
+# native `async fn` traits are not dyn-compatible, so async-trait must be a
+# direct dependency (plan §2.1).
+async-trait = "0.1"
 sqlx = { version = "0.8", default-features = false, features = [
     "runtime-tokio-rustls",
     "sqlite",
