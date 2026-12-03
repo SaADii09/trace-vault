@@ -50,7 +50,8 @@ async fn test_health_endpoint() {
     assert_eq!(body["status"], "ok");
     assert_eq!(body["service"], "trace-vault-proxy");
     assert_eq!(body["mock_upstream"], true);
-    assert_eq!(body["step"], "2-policy-engine");
+    assert_eq!(body["step"], "3-axum-proxy");
+    assert_eq!(body["trace_store"], "in_memory");
 }
 
 #[tokio::test]
@@ -166,7 +167,7 @@ async fn test_policies_introspection() {
         .json()
         .await
         .expect("policies json");
-    assert_eq!(body["step"], "2-policy-engine");
+    assert_eq!(body["step"], "3-axum-proxy");
     assert_eq!(body["redaction"]["scanner_patterns"], 14);
     assert_eq!(body["redaction"]["entropy_enabled"], true);
     assert_eq!(body["denylist"]["shell_rules"], 5);

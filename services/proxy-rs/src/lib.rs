@@ -12,6 +12,9 @@ pub mod traces;
 
 use crate::live_upstream::{LiveOpenAIUpstream, LiveUpstreamError};
 
+/// Build step reported by `/health` and `/v1/policies` (plan §1.2, §1.6).
+const PROXY_STEP: &str = "3-axum-proxy";
+
 use std::sync::Arc;
 
 use axum::{
@@ -195,14 +198,17 @@ impl Upstream {
     }
 }
 
-/// `GET /health` — liveness plus the current mode.
+/// `GET /health` — liveness plus the current mode, build step, and trace
+/// store backend (exercises `AppState` construction + backend detection).
 async fn health(State(state): State<Arc<AppState>>) -> Json<Value> {
     tracing::info!(target: "trace_vault::health", "GET /health");
     Json(json!({
         "status": "ok",
         "service": "trace-vault-proxy",
         "mock_upstream": state.mock_upstream,
-        "step": "2-policy-engine",
+        "step": PROXY_STEP,
+        "trace_store": state.trace_store_name(),
+        "version": env!("CARGO_PKG_VERSION"),
     }))
 }
 
@@ -469,10 +475,14 @@ async fn list_traces(State(state): State<Arc<AppState>>) -> Json<Value> {
     }))
 }
 
-/// `GET /v1/policies` — policy engine introspection (what is wired today).
+/// `GET /v1/policies` — policy engine introspection (what is wired today),
+/// plus the active trace store backend.
 async fn list_policies(State(state): State<Arc<AppState>>) -> Json<Value> {
     tracing::info!(target: "trace_vault::policies", "GET /v1/policies");
-    Json(state.policy.describe())
+    let mut described = state.policy.describe();
+    described["step"] = json!(PROXY_STEP);
+    described["trace_store"] = state.trace_store_info();
+    Json(described)
 }
 
 /// Token estimate for a single chat message (4 chars ≈ 1 token, minimum 1).
