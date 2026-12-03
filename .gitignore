@@ -43,3 +43,5 @@ test-results/
 
 # Build artifacts (TypeScript incremental info, generated at build time)
 *.tsbuildinfo
+# Python editable-install artifacts
+*.egg-info/
