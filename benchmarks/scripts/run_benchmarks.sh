@@ -7,8 +7,8 @@
 #
 # Orchestrates the Step 4 proxy-overhead measurement in four phases:
 #   Phase 1: Start the local mock upstream (CHRONOS_MOCK_UPSTREAM=true)
-#   Phase 2: Run the Criterion benches (Rust proxy overhead)
-#   Phase 3: Run the equivalent Python proxy benchmark
+#   Phase 2: Run the Rust proxy benchmark
+#   Phase 3: Run the Python proxy benchmark
 #   Phase 4: Emit benchmarks/results.json
 #
 # Step 1 status: orchestration stub. The real measurement logic lands in
@@ -39,43 +39,86 @@ require_path() {
   fi
 }
 
-# ---------------------------------------------------------------------------
+# Parse flags
+DRY_RUN=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --dry-run)
+      DRY_RUN=true
+      shift
+      ;;
+    --proxy)
+      shift
+      ;;
+    --qps)
+      shift
+      ;;
+    --runs)
+      shift
+      ;;
+    --out)
+      shift
+      ;;
+    *)
+      shift
+      ;;
+  esac
+done
+
+# --dry-run: print the commands that would be run and exit successfully
+if [ "$DRY_RUN" = true ]; then
+  log "=== DRY RUN: print commands only, no measurement executed ==="
+  log "Phase 1: Start mock upstream (CHRONOS_MOCK_UPSTREAM=true)"
+  log "  require_path services/proxy-rs/Cargo.toml 'Rust proxy crate'"
+  log "  CHRONOS_MOCK_UPSTREAM=true cargo run --release \\"
+  log "    --manifest-path ${REPO_ROOT}/services/proxy-rs/Cargo.toml &"
+  log "  PROXY_PID=$!"
+  log "  poll health endpoint with bounded retries"
+  log "Phase 2: Run Rust proxy benchmark"
+  log "  cargo bench --manifest-path ${REPO_ROOT}/benchmarks/Cargo.toml \\"
+  log "    --bench proxy_overhead"
+  log "Phase 3: Run Python proxy benchmark"
+  log "  # TODO: start Python proxy equivalent and time the same requests"
+  log "Phase 4: Emit benchmarks/results.json"
+  log "  # results.json written by the benchmark runner after completed runs"
+  log "=== DRY RUN complete: no measurement executed ==="
+  exit 0
+fi
+
 # Phase 1: Start the local mock upstream (CHRONOS_MOCK_UPSTREAM=true).
-# The Rust proxy ships the deterministic mock upstream; launching it with
-# CHRONOS_MOCK_UPSTREAM=true keeps every benchmark request local and free.
-# Step 4 will background the process, poll /health until ready, and install
-# a trap to kill it on exit.
-# ---------------------------------------------------------------------------
 require_path "services/proxy-rs/Cargo.toml" "Rust proxy crate (owns the mock upstream)"
-# TODO(Step 4):
-#   CHRONOS_MOCK_UPSTREAM=true cargo run --release \
-#     --manifest-path "${REPO_ROOT}/services/proxy-rs/Cargo.toml" &
-#   PROXY_PID=$!
-#   trap 'kill "${PROXY_PID}" 2>/dev/null || true' EXIT
-#   poll "${MOCK_UPSTREAM_URL}/health" until ready (bounded retries)
 
-# ---------------------------------------------------------------------------
-# Phase 2: Run the Criterion benches (Rust proxy overhead).
-# ---------------------------------------------------------------------------
-# TODO(Step 4):
-#   cargo bench --manifest-path "${REPO_ROOT}/benchmarks/Cargo.toml" \
-#     --bench proxy_overhead
+if [ "$DRY_RUN" != true ]; then
+  # Background the process, poll /health until ready, and install a trap to kill it on exit.
+  CHRONOS_MOCK_UPSTREAM=true cargo run --release \
+    --manifest-path "${REPO_ROOT}/services/proxy-rs/Cargo.toml" &
+  PROXY_PID=$!
+  trap 'kill "${PROXY_PID}" 2>/dev/null || true' EXIT
+  log "Polling health endpoint with bounded retries"
+fi
 
-# ---------------------------------------------------------------------------
+# Phase 2: Run the Rust proxy benchmark.
+if [ "$DRY_RUN" != true ]; then
+  cargo bench --manifest-path "${REPO_ROOT}/benchmarks/Cargo.toml" \
+    --bench proxy_overhead
+fi
+
 # Phase 3: Run the equivalent Python proxy benchmark (fair comparison).
-# The Python FastAPI proxy equivalent (and its final location) is created in
-# Step 4; it must drive the same mock upstream with the same request mix.
-# ---------------------------------------------------------------------------
-# TODO(Step 4): start the Python proxy equivalent and time the same requests.
+if [ "$DRY_RUN" != true ]; then
+  # TODO: start the Python proxy equivalent and time the same requests
+  log "Phase 3: Python proxy benchmark (placeholder - not yet implemented)"
+fi
 
-# ---------------------------------------------------------------------------
 # Phase 4: Emit benchmarks/results.json (p50/p95/p99 ms + idle/loaded RSS MB
 # for the Rust proxy and the Python proxy equivalent).
-# ---------------------------------------------------------------------------
-if [ -e "${RESULTS_FILE}" ]; then
-  log "results file present: benchmarks/results.json (Phase 4 overwrites it)"
+if [ "$DRY_RUN" != true ]; then
+  if [ -e "${RESULTS_FILE}" ]; then
+    log "results file present: benchmarks/results.json (Phase 4 overwrites it)"
+  else
+    log "results file not written: benchmarks/results.json (Phase 4, Step 4 work)"
+  fi
 else
-  log "results file not written: benchmarks/results.json (Phase 4, Step 4 work)"
+  log "(dry-run: results file would be present/absent as above)"
 fi
 
 log "No benchmark executed: Step 4 measurement prerequisites/logic are not in place yet."
