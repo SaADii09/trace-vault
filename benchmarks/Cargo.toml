@@ -37,3 +37,7 @@ anyhow = "1.0"
 [[bench]]
 name = "proxy_overhead"
 harness = false
+
+[[bin]]
+name = "benchmark_runner"
+path = "src/bin/benchmark_runner.rs"
