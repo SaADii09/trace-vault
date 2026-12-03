@@ -109,6 +109,12 @@ impl SecretScanner {
         self.patterns.len()
     }
 
+    /// Whether any pattern carries a Shannon entropy gate (surfaced by
+    /// `PolicyEngine::describe`).
+    pub fn entropy_enabled(&self) -> bool {
+        self.patterns.iter().any(|p| p.min_entropy.is_some())
+    }
+
     /// Scan `input` and return the applied matches plus the redacted text.
     pub fn scan(&self, input: &str) -> RedactionReport {
         // 1. Collect candidate matches; entropy-gated patterns must also pass
