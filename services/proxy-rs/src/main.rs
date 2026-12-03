@@ -99,13 +99,22 @@ async fn chat_completions(
         .unwrap_or(DEFAULT_TENANT)
         .to_string();
 
-    let prompt_chars: usize = body
+    // Model defaults to the deterministic mock when the request omits it.
+    let model = body
+        .get("model")
+        .and_then(Value::as_str)
+        .unwrap_or("mock")
+        .to_string();
+
+    // Prompt-token estimate from the messages (4 chars ≈ 1 token).
+    let prompt_tokens: u64 = body
         .get("messages")
         .and_then(Value::as_array)
-        .map(|messages| messages.iter().map(count_message_chars).sum())
-        .unwrap_or(0);
+        .map(|messages| messages.iter().map(count_message_tokens).sum())
+        .unwrap_or(0)
+        .max(1);
 
-    // Secret redaction scan (placeholder patterns until Step 2 tuning).
+    // Secret redaction scan over the request payload.
     let payload_text = body.to_string();
     let report = state.policy.redact(&payload_text);
     tracing::info!(
@@ -127,13 +136,14 @@ async fn chat_completions(
         ));
     }
 
-    // Enforce the per-tenant budget (Step 1 placeholder call shape until
-    // Step 5 of the plan wires real model pricing into the handler).
-    let estimated_tokens = (prompt_chars as u64 / 4).max(1);
-    if let Err(exceeded) = state
-        .policy
-        .budget()
-        .check_and_consume_estimated_tokens(&tenant, estimated_tokens)
+    // Enforce the per-tenant budget with real model pricing: the prompt
+    // tokens are priced before the request proceeds (completion-token
+    // reconciliation lands in Step 3 with the live upstream usage data).
+    if let Err(exceeded) =
+        state
+            .policy
+            .budget()
+            .check_and_consume(&tenant, &model, prompt_tokens, 0)
     {
         return Err((
             StatusCode::TOO_MANY_REQUESTS,
@@ -161,8 +171,9 @@ async fn chat_completions(
     let mut response = state.mock.respond(&body);
     response["tracevault"] = json!({
         "tenant": tenant,
+        "model": model,
         "secret_matches_redacted": report.matches.len(),
-        "estimated_tokens": estimated_tokens,
+        "prompt_tokens": prompt_tokens,
     });
 
     Ok(Json(response))
@@ -236,13 +247,14 @@ async fn list_policies(State(state): State<Arc<AppState>>) -> Json<Value> {
     Json(state.policy.describe())
 }
 
-/// Rough payload size for a single chat message (placeholder estimate).
-fn count_message_chars(message: &Value) -> usize {
-    message
+/// Token estimate for a single chat message (4 chars ≈ 1 token, minimum 1).
+fn count_message_tokens(message: &Value) -> u64 {
+    let chars = message
         .get("content")
         .and_then(Value::as_str)
         .map(str::len)
-        .unwrap_or_else(|| message.to_string().len())
+        .unwrap_or_else(|| message.to_string().len());
+    (chars as u64 / 4).max(1)
 }
 
 #[tokio::main]
