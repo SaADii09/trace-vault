@@ -112,34 +112,60 @@ impl AppState {
         };
 
         let mut state = match std::env::var("DATABASE_URL") {
-            Ok(url) if !url.is_empty() => match SqlxTraceStore::new(&url).await {
-                Ok(store) => {
-                    let backend = store.dialect().as_str();
-                    tracing::info!(
-                        target: "trace_vault::traces",
-                        dialect = backend,
-                        "trace store selected from DATABASE_URL"
-                    );
-                    Self::with_traces(
-                        Arc::new(store),
-                        backend,
-                        Some(sanitized_store_url(&url)),
-                        live,
-                    )
-                }
-                Err(error) => {
-                    tracing::warn!(
-                        target: "trace_vault::traces",
-                        error = %error,
-                        "DATABASE_URL could not be opened; falling back to the in-memory trace store"
-                    );
-                    Self::new_default()
-                }
-            },
+            Ok(url) if !url.is_empty() => Self::open_sqlx_store(&url, live).await,
             _ => Self::from_upstash_or_memory(),
         };
         state.mock_upstream = mock_upstream;
         state
+    }
+
+    /// Build state over an explicit `DATABASE_URL` (SQLite or Postgres/Neon).
+    ///
+    /// Same selection, fallback and fallback-warning behaviour as the
+    /// `DATABASE_URL` arm of [`Self::new_from_env`], but with the store
+    /// pinned by the caller instead of the process environment. Exposed
+    /// publicly so embedders — and the backend integration tests — can
+    /// select a store deterministically without mutating the environment.
+    pub async fn new_with_database_url(mock_upstream: bool, url: &str) -> Self {
+        // Live forwarding only exists when mock mode is off AND a key is present.
+        let live = if mock_upstream {
+            None
+        } else {
+            LiveOpenAIUpstream::from_env()
+        };
+        let mut state = Self::open_sqlx_store(url, live).await;
+        state.mock_upstream = mock_upstream;
+        state
+    }
+
+    /// Open the sqlx trace store described by `url`, falling back to the
+    /// in-memory store (with a warning) when the URL cannot be opened: the
+    /// proxy must still serve either way (plan §2.6).
+    async fn open_sqlx_store(url: &str, live: Option<LiveOpenAIUpstream>) -> Self {
+        match SqlxTraceStore::new(url).await {
+            Ok(store) => {
+                let backend = store.dialect().as_str();
+                tracing::info!(
+                    target: "trace_vault::traces",
+                    dialect = backend,
+                    "trace store selected from DATABASE_URL"
+                );
+                Self::with_traces(
+                    Arc::new(store),
+                    backend,
+                    Some(sanitized_store_url(url)),
+                    live,
+                )
+            }
+            Err(error) => {
+                tracing::warn!(
+                    target: "trace_vault::traces",
+                    error = %error,
+                    "DATABASE_URL could not be opened; falling back to the in-memory trace store"
+                );
+                Self::new_default()
+            }
+        }
     }
 
     /// Priority 2 and 3 of the store selection ladder (feature-gated arm
