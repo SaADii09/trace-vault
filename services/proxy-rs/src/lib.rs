@@ -412,15 +412,38 @@ async fn mcp_intercept(
         .to_string();
 
     match mcp_intercept_tool_call(&request, &state.policy, &tenant) {
-        Ok(response) => {
+        Ok(mut response) => {
             let summary = if response.error.is_some() {
                 "mcp tool call blocked by policy".to_string()
             } else {
                 format!("mcp intercept: {} passed policy", request.method)
             };
+
+            // The trace id is minted here (not in mcp::intercept) so the
+            // response carries the id of the record it will be correlated
+            // against in GET /v1/traces (plan §3, Step 3 enhancement).
+            let trace_id = uuid::Uuid::new_v4();
+            if let Some(result) = response.result.as_mut() {
+                result["trace_id"] = json!(trace_id.to_string());
+            }
+            if let Some(error) = response.error.as_mut() {
+                if let Some(data) = error.data.as_mut() {
+                    data["trace_id"] = json!(trace_id.to_string());
+                } else {
+                    error.data = Some(json!({ "trace_id": trace_id.to_string() }));
+                }
+            }
+
             state
                 .traces
-                .record(TraceRecord::new(tenant, "mcp.intercept", summary))
+                .record(TraceRecord {
+                    id: trace_id,
+                    created_at: chrono::Utc::now(),
+                    tenant,
+                    kind: "mcp.intercept".to_string(),
+                    summary,
+                    tracevault_meta: TraceVaultMeta::default(),
+                })
                 .await;
             Ok(Json(response))
         }

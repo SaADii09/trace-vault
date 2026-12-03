@@ -428,4 +428,58 @@ mod tests {
             "4000 chars ≈ 1000 tokens = 1 µ¢ at the mock rate"
         );
     }
+
+    #[test]
+    fn test_reconcile_completion_tokens_within_limit() {
+        // Step 3 handler shape: pre-flight prompt charge, then post-flight
+        // completion reconciliation from the usage the upstream reported.
+        let tracker = BudgetTracker::new(LIMIT);
+        tracker
+            .check_and_consume("t", "gpt-4o", 2000, 0)
+            .expect("pre-flight prompt charge (500k µ¢)");
+        assert_eq!(tracker.consumed_microcents("t"), 500_000);
+
+        tracker
+            .check_and_consume("t", "gpt-4o", 0, 500)
+            .expect("post-flight reconciliation (500k µ¢) fits");
+        assert_eq!(
+            tracker.consumed_microcents("t"),
+            1_000_000,
+            "prompt + completion land exactly on the ceiling"
+        );
+    }
+
+    #[test]
+    fn test_reconcile_completion_tokens_overage_logged() {
+        // The tenant already spent 750k µ¢; the completion the upstream
+        // returned costs 500k µ¢, so reconciliation cannot fit. The contract
+        // is "log it and keep serving", not "fail the caller".
+        let tracker = BudgetTracker::new(LIMIT);
+        tracker
+            .check_and_consume("t", "gpt-4o", 3000, 0)
+            .expect("pre-flight prompt charge (750k µ¢)");
+
+        let error = tracker
+            .check_and_consume("t", "gpt-4o", 0, 500)
+            .expect_err("500k µ¢ over 750k µ¢ used must not fit");
+        assert_eq!(error.requested_microcents, 500_000);
+        assert_eq!(error.consumed_microcents, 750_000);
+        assert_eq!(
+            error.limit_microcents, LIMIT,
+            "the rejection carries the ceiling for the operator"
+        );
+        assert_eq!(
+            tracker.consumed_microcents("t"),
+            750_000,
+            "a rejected reconciliation must not consume anything"
+        );
+
+        // A later pre-flight request for the same tenant is now blocked, which is
+        // exactly the "future requests block" outcome in plan §3.3. Only 250k µ¢
+        // of headroom is left, and this pre-flight wants 500k µ¢.
+        assert!(
+            tracker.check_and_consume("t", "gpt-4o", 2000, 0).is_err(),
+            "future pre-flight requests must still be blocked"
+        );
+    }
 }
