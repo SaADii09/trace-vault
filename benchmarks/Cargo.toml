@@ -1,0 +1,21 @@
+# TraceVault - standalone benchmark crate.
+# Deliberately NOT part of a workspace (no root workspace Cargo.toml; see plan
+# section 6). The real proxy-overhead measurement benches land in Step 4 of
+# STEPS.md; this crate only establishes the criterion scaffold in Step 1.
+
+[package]
+name = "trace-vault-benchmarks"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+criterion = "0.5"
+reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
+tokio = { version = "1.40", features = ["full"] }
+serde = "1.0"
+serde_json = "1.0"
+
+[[bench]]
+name = "proxy_overhead"
+harness = false
