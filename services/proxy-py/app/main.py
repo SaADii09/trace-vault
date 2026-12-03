@@ -59,7 +59,13 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     application.add_middleware(TraceMiddleware)
-    # C9: app.include_router(health.router) / chat / mcp / traces / policies
+    # C9: include the five routers
+    from app.routers import health, chat, mcp, traces, policies  # noqa: F401
+    application.include_router(health.router)
+    application.include_router(chat.router)
+    application.include_router(mcp.router)
+    application.include_router(traces.router)
+    application.include_router(policies.router)
     return application
 
 
