@@ -45,8 +45,7 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
 
-    let mut state = AppState::new_default();
-    state.mock_upstream = cli.mock_upstream;
+    let state = AppState::new_from_env(cli.mock_upstream).await;
     let app = build_router(Arc::new(state));
 
     let addr = std::net::SocketAddr::from(([0, 0, 0, 0], cli.port));

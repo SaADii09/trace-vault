@@ -24,7 +24,22 @@ use crate::mcp::intercept as mcp_intercept_tool_call;
 use crate::mcp::{JsonRpcRequest, JsonRpcResponse};
 use crate::mock_upstream::MockOpenAIUpstream;
 use crate::policy::PolicyEngine;
-use crate::traces::{InMemoryTraceStore, TraceQuery, TraceRecord, TraceStore};
+#[cfg(feature = "upstash")]
+use crate::traces::upstash::UpstashTraceStore;
+use crate::traces::{InMemoryTraceStore, SqlxTraceStore, TraceQuery, TraceRecord, TraceStore};
+
+/// Connection string echoed by `/health` and `/v1/policies` once the
+/// credentials are stripped, so operators can confirm which backend is live
+/// without ever publishing a password.
+fn sanitized_store_url(url: &str) -> String {
+    match url.split_once("://") {
+        Some((scheme, rest)) => match rest.find('@') {
+            Some(at) => format!("{}://{}", scheme, &rest[at + 1..]),
+            None => url.to_string(),
+        },
+        None => url.to_string(),
+    }
+}
 
 /// Shared handler state.
 pub struct AppState {
@@ -34,6 +49,10 @@ pub struct AppState {
     pub policy: PolicyEngine,
     /// Trace store (in-memory until Step 3 swaps in SQLite/Neon).
     pub traces: Arc<dyn TraceStore>,
+    /// Backend description reported by `/health` and `/v1/policies`.
+    pub trace_store_backend: &'static str,
+    /// Sanitized connection string of the trace store (`None` in-memory).
+    pub trace_store_url: Option<String>,
     /// Deterministic mock OpenAI upstream.
     pub mock: MockOpenAIUpstream,
 }
@@ -42,14 +61,86 @@ impl AppState {
     /// Step 2 default state: mock upstream, in-memory traces, default
     /// per-tenant budget.
     pub fn new_default() -> Self {
+        Self::with_traces(Arc::new(InMemoryTraceStore::new()), "in_memory", None)
+    }
+
+    /// Assemble state over an explicit trace-store choice.
+    fn with_traces(
+        traces: Arc<dyn TraceStore>,
+        backend: &'static str,
+        url: Option<String>,
+    ) -> Self {
         Self {
             mock_upstream: true,
             policy: PolicyEngine::new(Arc::new(BudgetTracker::new(
                 DEFAULT_TOKEN_BUDGET_MICROCENTS,
             ))),
-            traces: Arc::new(InMemoryTraceStore::new()),
+            traces,
+            trace_store_backend: backend,
+            trace_store_url: url,
             mock: MockOpenAIUpstream::new(),
         }
+    }
+
+    /// Build state from the environment, selecting the trace store by
+    /// priority (plan §2.6):
+    ///
+    /// 1. `DATABASE_URL` → `SqlxTraceStore` (SQLite or Postgres/Neon)
+    /// 2. feature `upstash` + Upstash REST credentials → `UpstashTraceStore`
+    /// 3. otherwise → `InMemoryTraceStore`
+    pub async fn new_from_env(mock_upstream: bool) -> Self {
+        let mut state = match std::env::var("DATABASE_URL") {
+            Ok(url) if !url.is_empty() => match SqlxTraceStore::new(&url).await {
+                Ok(store) => {
+                    let backend = store.dialect().as_str();
+                    tracing::info!(
+                        target: "trace_vault::traces",
+                        dialect = backend,
+                        "trace store selected from DATABASE_URL"
+                    );
+                    Self::with_traces(Arc::new(store), backend, Some(sanitized_store_url(&url)))
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        target: "trace_vault::traces",
+                        error = %error,
+                        "DATABASE_URL could not be opened; falling back to the in-memory trace store"
+                    );
+                    Self::new_default()
+                }
+            },
+            _ => Self::from_upstash_or_memory(),
+        };
+        state.mock_upstream = mock_upstream;
+        state
+    }
+
+    /// Priority 2 and 3 of the store selection ladder (feature-gated arm
+    /// compiled out of the default build).
+    fn from_upstash_or_memory() -> Self {
+        #[cfg(feature = "upstash")]
+        if let Some(store) = UpstashTraceStore::from_env() {
+            let url = sanitized_store_url(store.base_url());
+            tracing::info!(
+                target: "trace_vault::traces",
+                "upstash trace store selected from the environment"
+            );
+            return Self::with_traces(Arc::new(store), "upstash", Some(url));
+        }
+        Self::new_default()
+    }
+
+    /// The `trace_store` object served by `/v1/policies`.
+    pub fn trace_store_info(&self) -> Value {
+        json!({
+            "backend": self.trace_store_backend,
+            "url": self.trace_store_url,
+        })
+    }
+
+    /// The `trace_store` string served by `/health`.
+    pub fn trace_store_name(&self) -> &'static str {
+        self.trace_store_backend
     }
 }
 
