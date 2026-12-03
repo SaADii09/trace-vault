@@ -1,17 +1,45 @@
-/target/
-**/target/
-.venv/
+# TraceVault - monorepo gitignore.
+# NOTE: `.env.example` is intentionally NOT ignored (placeholder template only,
+# it must never contain real secrets). All other env files stay untracked.
+
+# Rust build artifacts
+target/
+debug/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+dist/
+
+# Python
 __pycache__/
 *.py[cod]
+.venv/
+venv/
 .pytest_cache/
-node_modules/
-**/.next/
-**/out/
-playwright-report/
-test-results/
-.env
-.env.*
-!.env.example
+.ruff_cache/
+
+# Local databases / state
 *.db
+*.sqlite
+
+# Environment files (never commit real secrets; .env.example stays tracked)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# OS artifacts
 .DS_Store
 Thumbs.db
+
+# Test / coverage artifacts
+playwright-report/
+test-results/
+
+# Logs
+*.log
+
+# Build artifacts (TypeScript incremental info, generated at build time)
+*.tsbuildinfo
