@@ -23,6 +23,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::budget::{BudgetTracker, DEFAULT_TENANT, DEFAULT_TOKEN_BUDGET_MICROCENTS};
@@ -33,7 +34,8 @@ use crate::policy::PolicyEngine;
 #[cfg(feature = "upstash")]
 use crate::traces::upstash::UpstashTraceStore;
 use crate::traces::{
-    InMemoryTraceStore, SqlxTraceStore, TraceQuery, TraceRecord, TraceStore, TraceVaultMeta,
+    InMemoryTraceStore, SqlxTraceStore, TraceCursor, TraceQuery, TraceRecord, TraceStore,
+    TraceVaultMeta,
 };
 
 /// Connection string echoed by `/health` and `/v1/policies` once the
@@ -465,14 +467,106 @@ async fn mcp_intercept(
     }
 }
 
-/// `GET /v1/traces` — most recent recorded traces (in-memory store).
-async fn list_traces(State(state): State<Arc<AppState>>) -> Json<Value> {
-    tracing::info!(target: "trace_vault::traces", "GET /v1/traces");
-    let records = state.traces.query(&TraceQuery::new(50)).await;
-    Json(json!({
+/// Default number of traces returned by `/v1/traces` (plan §1.5).
+const DEFAULT_TRACE_LIMIT: usize = 50;
+
+/// Maximum `limit` accepted by `/v1/traces` (plan §1.5).
+const MAX_TRACE_LIMIT: usize = 200;
+
+/// Query parameters of `GET /v1/traces`.
+#[derive(Debug, Deserialize)]
+struct TracesParams {
+    /// Restrict to one tenant; absent means every tenant.
+    tenant: Option<String>,
+    /// Page size (1–200, default 50).
+    limit: Option<usize>,
+    /// Opaque composite cursor from a previous page.
+    cursor: Option<String>,
+}
+
+/// `GET /v1/traces` — newest-first trace listing with tenant filter and
+/// composite pagination cursor. The cursor is opaque base64
+/// (`created_at_ms|id`): the id alone is not chronological, so both parts
+/// are needed to page deterministically (plan §1.5 and §6).
+async fn list_traces(
+    State(state): State<Arc<AppState>>,
+    axum::extract::Query(params): axum::extract::Query<TracesParams>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    tracing::info!(
+        target: "trace_vault::traces",
+        tenant = ?params.tenant,
+        limit = ?params.limit,
+        cursor = ?params.cursor,
+        "GET /v1/traces"
+    );
+
+    let limit = match params.limit.unwrap_or(DEFAULT_TRACE_LIMIT) {
+        0 => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "error": {
+                        "type": "invalid_limit",
+                        "message": "limit must be at least 1",
+                    }
+                })),
+            ));
+        }
+        limit if limit > MAX_TRACE_LIMIT => {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({
+                    "error": {
+                        "type": "invalid_limit",
+                        "message": format!("limit must not exceed {MAX_TRACE_LIMIT}"),
+                    }
+                })),
+            ));
+        }
+        limit => limit,
+    };
+
+    let mut query = TraceQuery::new(limit);
+    if let Some(tenant) = params.tenant {
+        query = query.with_tenant(tenant);
+    }
+    let cursor = match params.cursor.as_deref() {
+        Some(cursor) => match TraceCursor::decode(cursor) {
+            Some(cursor) => Some(cursor),
+            None => {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "error": {
+                            "type": "invalid_cursor",
+                            "message": "cursor is not a TraceVault pagination cursor",
+                        }
+                    })),
+                ));
+            }
+        },
+        None => None,
+    };
+    if let Some(cursor) = &cursor {
+        query = query.with_cursor(cursor);
+    }
+
+    let records = state.traces.query(&query).await;
+    // A page that filled up may have an older neighbour to serve, so the
+    // cursor is the last returned record; a short page ends the walk.
+    let next_cursor = if records.len() == limit {
+        records
+            .last()
+            .map(|record| TraceCursor::new(record.created_at, record.id).encode())
+    } else {
+        None
+    };
+
+    Ok(Json(json!({
         "count": records.len(),
+        "next_cursor": next_cursor,
         "traces": records,
-    }))
+    })))
 }
 
 /// `GET /v1/policies` — policy engine introspection (what is wired today),
