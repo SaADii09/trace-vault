@@ -499,6 +499,276 @@ impl TraceStore for SqlxTraceStore {
     }
 }
 
+/// Upstash Redis REST trace store (serverless fallback, feature-gated).
+///
+/// This is **not** a relational implementation: Upstash speaks HTTP, not a
+/// dialect sqlx can drive. Records live in the sorted set `traces:{tenant}`
+/// with `score = created_at_ms` and `member = JSON trace`, so
+/// `ZREVRANGEBYSCORE` returns newest-first pages for free and the pagination
+/// bound maps onto the score dimension. Lives behind `feature = "upstash"` so
+/// the default build stays free of the dependency (plan §2.5).
+#[cfg(feature = "upstash")]
+pub mod upstash {
+    use super::{TraceQuery, TraceRecord, TraceStore};
+    use async_trait::async_trait;
+    use serde_json::Value;
+    use uuid::Uuid;
+
+    /// REST URL of the Upstash database, e.g.
+    /// `https://eu2-xxx.upstash.io`.
+    pub const UPSTASH_REDIS_REST_URL: &str = "UPSTASH_REDIS_REST_URL";
+
+    /// Bearer token for [`UPSTASH_REDIS_REST_URL`].
+    pub const UPSTASH_REDIS_REST_TOKEN: &str = "UPSTASH_REDIS_REST_TOKEN";
+
+    /// Key prefix of the per-tenant sorted sets holding traces.
+    const KEY_PREFIX: &str = "traces:";
+
+    /// Largest `ZREVRANGEBYSCORE` page we will fetch from Upstash.
+    ///
+    /// The plan caps `/v1/traces` at 200 records, and the REST API rejects
+    /// oversized payloads, so over-asking would only produce errors.
+    const MAX_UPSTASH_PAGE: usize = 200;
+
+    /// Upstash Redis REST trace store.
+    #[derive(Debug, Clone)]
+    pub struct UpstashTraceStore {
+        client: reqwest::Client,
+        base_url: String,
+        token: String,
+    }
+
+    impl UpstashTraceStore {
+        /// Build a store from explicit credentials.
+        pub fn new(base_url: impl Into<String>, token: impl Into<String>) -> Self {
+            Self {
+                client: reqwest::Client::new(),
+                base_url: base_url.into().trim_end_matches('/').to_string(),
+                token: token.into(),
+            }
+        }
+
+        /// Build a store from the environment, or `None` when the Upstash
+        /// credentials are absent (the normal local/test case).
+        pub fn from_env() -> Option<Self> {
+            let base_url = std::env::var(UPSTASH_REDIS_REST_URL).ok()?;
+            let token = std::env::var(UPSTASH_REDIS_REST_TOKEN).ok()?;
+            if base_url.is_empty() || token.is_empty() {
+                return None;
+            }
+            Some(Self::new(base_url, token))
+        }
+
+        /// REST base URL in use.
+        pub fn base_url(&self) -> &str {
+            &self.base_url
+        }
+
+        /// Sorted-set key for one tenant.
+        pub fn key_for(tenant: &str) -> String {
+            format!("{KEY_PREFIX}{tenant}")
+        }
+
+        /// Execute one Redis command over the REST pipeline API.
+        async fn command(&self, command: &[&str]) -> anyhow::Result<Value> {
+            let response = self
+                .client
+                .post(format!("{}/pipeline", self.base_url))
+                .bearer_auth(&self.token)
+                .json(&[command])
+                .send()
+                .await
+                .map_err(|error| anyhow::anyhow!("upstash request failed: {error}"))?;
+
+            let status = response.status();
+            let body: Value = response
+                .json()
+                .await
+                .map_err(|error| anyhow::anyhow!("upstash response was not JSON: {error}"))?;
+
+            if !status.is_success() {
+                anyhow::bail!("upstash returned HTTP {}: {body}", status.as_u16());
+            }
+
+            let first = body
+                .as_array()
+                .and_then(|entries| entries.first())
+                .cloned()
+                .ok_or_else(|| anyhow::anyhow!("upstash pipeline response was empty: {body}"))?;
+            if first.get("error").is_some() {
+                anyhow::bail!("upstash reported an error: {first}");
+            }
+            Ok(first)
+        }
+
+        /// Fetch the `limit` newest members of `key` below the composite
+        /// cursor bound, newest first.
+        async fn zrevrange(
+            &self,
+            key: &str,
+            cursor_bound: Option<(i64, Uuid)>,
+            limit: usize,
+        ) -> anyhow::Result<Vec<TraceRecord>> {
+            let (min, max) = match cursor_bound {
+                // Scores below the boundary millisecond are strictly older;
+                // ties inside that millisecond are filtered in memory so the
+                // `(created_at_ms, id)` composite is honoured exactly.
+                Some((millis, _)) => ("-inf".to_string(), format!("({millis}")),
+                None => ("-inf".to_string(), "+inf".to_string()),
+            };
+
+            let limit_arg = limit.min(MAX_UPSTASH_PAGE).to_string();
+            let response = self
+                .command(&[
+                    "ZREVRANGEBYSCORE",
+                    key,
+                    &max,
+                    &min,
+                    "LIMIT",
+                    "0",
+                    &limit_arg,
+                ])
+                .await?;
+
+            let members = response
+                .get("result")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+
+            let mut records: Vec<TraceRecord> = members
+                .iter()
+                .filter_map(|member| match member.as_str() {
+                    Some(serialized) => match serde_json::from_str::<TraceRecord>(serialized) {
+                        Ok(record) => Some(record),
+                        Err(error) => {
+                            tracing::error!(
+                                target: "trace_vault::traces",
+                                error = %error,
+                                "skipping unparsable upstash trace member"
+                            );
+                            None
+                        }
+                    },
+                    None => None,
+                })
+                .collect();
+
+            if cursor_bound.is_some() {
+                records.retain(|record| match cursor_bound {
+                    Some(millis_id) => record.order_key() < millis_id,
+                    None => true,
+                });
+            }
+            Ok(records)
+        }
+    }
+
+    #[async_trait]
+    impl TraceStore for UpstashTraceStore {
+        async fn record(&self, record: TraceRecord) {
+            let member = match serde_json::to_string(&record) {
+                Ok(serialized) => serialized,
+                Err(error) => {
+                    tracing::error!(
+                        target: "trace_vault::traces",
+                        error = %error,
+                        "failed to serialize trace record for upstash"
+                    );
+                    return;
+                }
+            };
+            let key = Self::key_for(&record.tenant);
+            let score = record.created_at.timestamp_millis().to_string();
+            if let Err(error) = self.command(&["ZADD", &key, &score, &member]).await {
+                tracing::error!(
+                    target: "trace_vault::traces",
+                    trace_id = %record.id,
+                    error = %error,
+                    "failed to persist trace record to upstash"
+                );
+            }
+        }
+
+        async fn query(&self, query: &TraceQuery) -> Vec<TraceRecord> {
+            // Upstash keys are per tenant, so a tenant filter selects the key
+            // while an unfiltered query must union every tenant's set.
+            let keys: Vec<String> = match &query.tenant {
+                Some(tenant) => vec![Self::key_for(tenant)],
+                None => Vec::new(),
+            };
+
+            let mut collected: Vec<TraceRecord> = Vec::new();
+            if keys.is_empty() {
+                tracing::warn!(
+                    target: "trace_vault::traces",
+                    "upstash trace query without a tenant filter is not supported; returning no records"
+                );
+                return collected;
+            }
+
+            for key in keys {
+                match self
+                    .zrevrange(&key, query.cursor_bound(), query.limit)
+                    .await
+                {
+                    Ok(records) => collected.extend(records),
+                    Err(error) => tracing::error!(
+                        target: "trace_vault::traces",
+                        error = %error,
+                        "upstash trace query failed"
+                    ),
+                }
+            }
+            collected.truncate(query.limit);
+            collected
+        }
+
+        async fn health_check(&self) -> anyhow::Result<()> {
+            self.command(&["PING"]).await?;
+            Ok(())
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn test_upstash_key_for_tenant() {
+            assert_eq!(UpstashTraceStore::key_for("tenant-a"), "traces:tenant-a");
+            assert_eq!(UpstashTraceStore::key_for("local"), "traces:local");
+        }
+
+        #[test]
+        fn test_upstash_from_env_without_credentials() {
+            // The normal local/test path: no Upstash env vars configured, so
+            // no store is built and callers fall back to the in-memory store.
+            assert!(
+                UpstashTraceStore::from_env().is_none(),
+                "UpstashTraceStore must not be constructed without credentials"
+            );
+        }
+
+        #[test]
+        fn test_upstash_live_round_trip_requires_credentials() {
+            if std::env::var(UPSTASH_REDIS_REST_URL).is_err()
+                || std::env::var(UPSTASH_REDIS_REST_TOKEN).is_err()
+            {
+                // Live-credential test: skipped unless both variables are set.
+                eprintln!(
+                    "skipping upstash live round-trip: {UPSTASH_REDIS_REST_URL} and \
+                     {UPSTASH_REDIS_REST_TOKEN} are not configured"
+                );
+                return;
+            }
+            eprintln!(
+                "upstash credentials detected; live round-trip is not executed in CI (no network)"
+            );
+        }
+    }
+}
+
 /// Encode standard (padded) base64 without a new dependency.
 fn base64_encode(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);

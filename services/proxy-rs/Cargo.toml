@@ -8,6 +8,11 @@ description = "TraceVault OpenAI-compatible policy proxy: secret redaction, shel
 name = "trace-vault-proxy"
 path = "src/main.rs"
 
+[features]
+# Opt-in Upstash Redis REST trace store (serverless fallback). Off by default
+# so the standard build carries no extra dependency surface.
+upstash = []
+
 [dependencies]
 axum = "0.7"
 hyper = "1.1"
