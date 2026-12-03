@@ -193,33 +193,20 @@ impl TraceQuery {
         self
     }
 
-    /// The resolved exclusive upper bound for this query.
-    fn bound(&self) -> CursorBound {
+    /// Composite pagination bound as `(created_at_ms, id)`, present when the
+    /// cursor carries both components. The SQL backends compare against the
+    /// stored `created_at_ms` column with this exact tuple, so every backend
+    /// paginates identically.
+    pub fn cursor_bound(&self) -> Option<(i64, Uuid)> {
         match (self.cursor, self.cursor_created_at_ms) {
-            (Some(id), Some(millis)) => CursorBound::Composite(millis, id),
-            (Some(id), None) => CursorBound::IdOnly(id),
-            (None, _) => CursorBound::Unbounded,
+            (Some(id), Some(millis)) => Some((millis, id)),
+            _ => None,
         }
     }
-}
 
-/// Resolved pagination bound of a [`TraceQuery`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CursorBound {
-    /// No bound: return the newest records.
-    Unbounded,
-    /// Composite `(created_at_ms, id)` exclusive upper bound (chronological).
-    Composite(i64, Uuid),
-    /// Id-only exclusive upper bound (fallback when no timestamp is supplied).
-    IdOnly(Uuid),
-}
-
-/// Whether `record` is strictly older than `bound`.
-fn within_bound(record: &TraceRecord, bound: CursorBound) -> bool {
-    match bound {
-        CursorBound::Unbounded => true,
-        CursorBound::Composite(millis, id) => record.order_key() < (millis, id),
-        CursorBound::IdOnly(id) => record.id < id,
+    /// Id-only pagination component (used when no timestamp was supplied).
+    pub fn cursor_id(&self) -> Option<Uuid> {
+        self.cursor
     }
 }
 
@@ -260,14 +247,23 @@ impl TraceStore for InMemoryTraceStore {
 
     async fn query(&self, query: &TraceQuery) -> Vec<TraceRecord> {
         let records = self.records.lock().expect("trace store mutex poisoned");
-        let bound = query.bound();
+        let bound = query.cursor_bound();
+        let id_only = if bound.is_none() {
+            query.cursor_id()
+        } else {
+            None
+        };
         let mut selected: Vec<TraceRecord> = records
             .values()
             .filter(|record| match &query.tenant {
                 Some(tenant) => &record.tenant == tenant,
                 None => true,
             })
-            .filter(|record| within_bound(record, bound))
+            .filter(|record| match (bound, id_only) {
+                (Some(bound), _) => record.order_key() < bound,
+                (None, Some(cursor_id)) => record.id < cursor_id,
+                (None, None) => true,
+            })
             .cloned()
             .collect();
         // Newest first; the id breaks ties inside the same millisecond so the
@@ -278,40 +274,228 @@ impl TraceStore for InMemoryTraceStore {
     }
 }
 
-/// SQLite/Neon-backed store placeholder — wired in Step 3 behind
-/// `DATABASE_URL`. Bodies are honest `unimplemented!()` stubs; the type
-/// stays compiled so the Step 3 signature cannot silently drift.
-#[allow(dead_code)]
-#[derive(Debug)]
-pub struct SQLiteTraceStore {
-    /// SQLite connection string (e.g. `sqlite://traces.db`); consumed by
-    /// the `sqlx` pool that Step 3 opens here.
-    connection_url: String,
+/// Storage dialect a [`SqlxTraceStore`] pool speaks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StoreDialect {
+    /// `sqlite:` / `sqlite://` connection strings.
+    Sqlite,
+    /// `postgres:` / `postgresql:` connection strings (Neon).
+    Postgres,
 }
 
-#[allow(dead_code)]
-impl SQLiteTraceStore {
-    /// Construct from a connection string (no connection opened yet).
-    pub fn new(connection_url: impl Into<String>) -> Self {
-        Self {
-            connection_url: connection_url.into(),
+impl StoreDialect {
+    /// Detect the dialect from a `DATABASE_URL`.
+    pub fn from_url(url: &str) -> Self {
+        if url.starts_with("postgres://") || url.starts_with("postgresql://") {
+            Self::Postgres
+        } else {
+            Self::Sqlite
         }
     }
 
-    /// Connection string this store was built with.
-    pub fn connection_url(&self) -> &str {
-        &self.connection_url
+    /// Stable lowercase name reported by `/health` and `/v1/policies`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Sqlite => "sqlite",
+            Self::Postgres => "postgres",
+        }
     }
 }
 
-#[async_trait]
-impl TraceStore for SQLiteTraceStore {
-    async fn record(&self, _record: TraceRecord) {
-        unimplemented!("SQLite trace persistence lands in Step 3 (STEPS.md)")
+/// Idempotent bootstrap DDL for [`SqlxTraceStore`].
+///
+/// Every statement is a plain `IF NOT EXISTS` guard so reopening an existing
+/// database (or racing two pool connections) is a no-op — no `sqlx-cli`
+/// migrations and no compile-time query metadata. The `created_at_ms` column
+/// is a deliberate addition over the plan's table sketch: the pagination
+/// cursor is a `(created_at_ms, id)` composite, so the ORDER BY / comparison
+/// must run against the exact same millisecond key the cursor carries.
+const SQLITE_DDL: &[&str] = &[
+    "CREATE TABLE IF NOT EXISTS traces (
+        id             TEXT PRIMARY KEY,
+        created_at_ms  BIGINT NOT NULL,
+        created_at     TEXT NOT NULL,
+        tenant         TEXT NOT NULL,
+        kind           TEXT NOT NULL,
+        summary        TEXT NOT NULL,
+        meta           TEXT
+    )",
+    "CREATE INDEX IF NOT EXISTS idx_traces_tenant_created ON traces(tenant, created_at_ms DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_traces_created ON traces(created_at_ms DESC)",
+];
+
+/// `sqlx`-backed [`TraceStore`] covering SQLite (local dev) and Postgres/Neon
+/// from one generic implementation via `sqlx::AnyPool` (plan §2.4).
+///
+/// Placeholders are written in the transport-neutral `?` style; sqlx's `Any`
+/// driver rewrites them to the native syntax when the statement is prepared,
+/// so no offline mode or `sqlx-cli` is required.
+#[derive(Debug, Clone)]
+pub struct SqlxTraceStore {
+    pool: sqlx::AnyPool,
+    dialect: StoreDialect,
+}
+
+impl SqlxTraceStore {
+    /// Connect to `connection_url` and bootstrap the schema.
+    ///
+    /// # Errors
+    /// Propagates any connection or DDL failure from `sqlx`; callers in
+    /// `AppState::new_from_env` fall back to the in-memory store instead of
+    /// failing startup.
+    pub async fn new(connection_url: &str) -> anyhow::Result<Self> {
+        // Registers the sqlite/postgres schemes with the `Any` driver.
+        sqlx::any::install_default_drivers();
+
+        let dialect = StoreDialect::from_url(connection_url);
+        let mut options = sqlx::pool::PoolOptions::<sqlx::Any>::new();
+        // An in-memory SQLite database is per-connection, so the pool must be
+        // pinned to a single connection or each connection sees an empty
+        // database (plan §6, "Concurrent SQLite writes").
+        if matches!(dialect, StoreDialect::Sqlite) && connection_url.contains(":memory:") {
+            options = options.max_connections(1);
+        }
+        let pool = options.connect(connection_url).await?;
+
+        let store = Self { pool, dialect };
+        store.bootstrap().await?;
+        Ok(store)
     }
 
-    async fn query(&self, _query: &TraceQuery) -> Vec<TraceRecord> {
-        unimplemented!("SQLite trace persistence lands in Step 3 (STEPS.md)")
+    /// Dialect this store speaks.
+    pub fn dialect(&self) -> StoreDialect {
+        self.dialect
+    }
+
+    /// Underlying pool (exposed for health checks).
+    pub fn pool(&self) -> &sqlx::AnyPool {
+        &self.pool
+    }
+
+    /// Run the idempotent bootstrap DDL one statement at a time.
+    async fn bootstrap(&self) -> anyhow::Result<()> {
+        for statement in SQLITE_DDL {
+            sqlx::query(statement).execute(&self.pool).await?;
+        }
+        tracing::info!(
+            target: "trace_vault::traces",
+            dialect = self.dialect.as_str(),
+            "trace store schema bootstrapped"
+        );
+        Ok(())
+    }
+
+    /// Insert one record.
+    async fn insert(&self, record: &TraceRecord) -> anyhow::Result<()> {
+        let meta = serde_json::to_string(&record.tracevault_meta)?;
+        sqlx::query(
+            "INSERT INTO traces (id, created_at_ms, created_at, tenant, kind, summary, meta)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(record.id.to_string())
+        .bind(record.created_at.timestamp_millis())
+        .bind(record.created_at.to_rfc3339())
+        .bind(&record.tenant)
+        .bind(&record.kind)
+        .bind(&record.summary)
+        .bind(meta)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Build the SELECT for `query`, composing only the filters it needs.
+    async fn select(&self, query: &TraceQuery) -> anyhow::Result<Vec<TraceRecord>> {
+        let mut sql = String::from(
+            "SELECT id, created_at_ms, created_at, tenant, kind, summary, meta
+             FROM traces WHERE 1 = 1",
+        );
+        let mut binds: Vec<String> = Vec::new();
+
+        if let Some(tenant) = &query.tenant {
+            sql.push_str(" AND tenant = ?");
+            binds.push(tenant.clone());
+        }
+        // Composite chronological bound wins when the cursor carries a
+        // timestamp; otherwise fall back to the id-only bound.
+        if let Some((millis, id)) = query.cursor_bound() {
+            sql.push_str(" AND (created_at_ms < ? OR (created_at_ms = ? AND id < ?))");
+            binds.push(millis.to_string());
+            binds.push(millis.to_string());
+            binds.push(id.to_string());
+        } else if let Some(id) = query.cursor_id() {
+            sql.push_str(" AND id < ?");
+            binds.push(id.to_string());
+        }
+        sql.push_str(" ORDER BY created_at_ms DESC, id DESC LIMIT ?");
+
+        let mut statement = sqlx::query(&sql);
+        for bind in &binds {
+            statement = statement.bind(bind.as_str());
+        }
+        statement = statement.bind(query.limit as i64);
+
+        let rows = statement.fetch_all(&self.pool).await?;
+        rows.iter().map(row_to_record).collect()
+    }
+}
+
+/// Decode one `Any` row into a [`TraceRecord`].
+fn row_to_record(row: &sqlx::any::AnyRow) -> anyhow::Result<TraceRecord> {
+    use sqlx::Row;
+
+    let id: String = row.try_get("id")?;
+    let created_at: String = row.try_get("created_at")?;
+    let tenant: String = row.try_get("tenant")?;
+    let kind: String = row.try_get("kind")?;
+    let summary: String = row.try_get("summary")?;
+    let meta: Option<String> = row.try_get("meta").unwrap_or(None);
+
+    let tracevault_meta = match meta {
+        Some(serialized) => serde_json::from_str(&serialized)?,
+        None => TraceVaultMeta::default(),
+    };
+
+    Ok(TraceRecord {
+        id: Uuid::parse_str(&id)?,
+        created_at: DateTime::parse_from_rfc3339(&created_at)?.with_timezone(&Utc),
+        tenant,
+        kind,
+        summary,
+        tracevault_meta,
+    })
+}
+
+#[async_trait]
+impl TraceStore for SqlxTraceStore {
+    async fn record(&self, record: TraceRecord) {
+        if let Err(error) = self.insert(&record).await {
+            tracing::error!(
+                target: "trace_vault::traces",
+                trace_id = %record.id,
+                error = %error,
+                "failed to persist trace record"
+            );
+        }
+    }
+
+    async fn query(&self, query: &TraceQuery) -> Vec<TraceRecord> {
+        match self.select(query).await {
+            Ok(records) => records,
+            Err(error) => {
+                tracing::error!(
+                    target: "trace_vault::traces",
+                    error = %error,
+                    "trace query failed"
+                );
+                Vec::new()
+            }
+        }
+    }
+
+    async fn health_check(&self) -> anyhow::Result<()> {
+        sqlx::query("SELECT 1").fetch_optional(&self.pool).await?;
+        Ok(())
     }
 }
 
@@ -377,6 +561,12 @@ fn base64_decode(text: &str) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
     use chrono::Duration;
+    use sqlx::Row;
+    use std::sync::Arc;
+
+    /// In-memory SQLite connection string: no file, no cleanup, and both
+    /// dialects run from the same `DATABASE_URL` shape production uses.
+    const IN_MEMORY_DB: &str = "sqlite::memory:";
 
     /// Fixed origin so the pagination walk is deterministic.
     fn base_time() -> DateTime<Utc> {
@@ -394,6 +584,159 @@ mod tests {
             summary: format!("record {index}"),
             tracevault_meta: TraceVaultMeta::default(),
         }
+    }
+
+    /// Build a record with explicit metadata so the SQL round-trip proves
+    /// the `meta` JSON survives.
+    fn record_with_meta(tenant: &str, created_at: DateTime<Utc>, index: i64) -> TraceRecord {
+        TraceRecord {
+            id: Uuid::new_v4(),
+            created_at,
+            tenant: tenant.to_string(),
+            kind: "chat.completions".to_string(),
+            summary: format!("record {index}"),
+            tracevault_meta: TraceVaultMeta::chat(
+                "gpt-4o",
+                3,
+                u64::try_from(index).unwrap_or(0),
+                u64::try_from(index).unwrap_or(0),
+                12_345 + u64::try_from(index).unwrap_or(0),
+            ),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_sqlite_trace_store_bootstrap() {
+        let store = SqlxTraceStore::new(IN_MEMORY_DB)
+            .await
+            .expect("in-memory sqlite pool must open");
+        assert_eq!(store.dialect(), StoreDialect::Sqlite);
+        assert_eq!(StoreDialect::from_url(IN_MEMORY_DB), StoreDialect::Sqlite);
+        assert_eq!(
+            StoreDialect::from_url("postgres://user:pw@localhost/db"),
+            StoreDialect::Postgres
+        );
+        assert_eq!(
+            StoreDialect::from_url("postgresql://user:pw@localhost/db"),
+            StoreDialect::Postgres
+        );
+
+        // The bootstrap must have created the table plus both indexes.
+        let rows = sqlx::query(
+            "SELECT name FROM sqlite_master
+             WHERE type IN ('table', 'index') AND name LIKE 'idx_traces%'
+             UNION ALL
+             SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'traces'",
+        )
+        .fetch_all(store.pool())
+        .await
+        .expect("sqlite_master must be readable");
+        let names: Vec<String> = rows
+            .iter()
+            .map(|row| row.try_get::<String, _>("name").expect("name column"))
+            .collect();
+        assert!(
+            names.contains(&"traces".to_string()),
+            "table missing: {names:?}"
+        );
+        assert!(
+            names.contains(&"idx_traces_tenant_created".to_string()),
+            "tenant/created index missing: {names:?}"
+        );
+        assert!(
+            names.contains(&"idx_traces_created".to_string()),
+            "created index missing: {names:?}"
+        );
+
+        // Reopening is idempotent (the IF NOT EXISTS guards must not fail).
+        for statement in SQLITE_DDL {
+            sqlx::query(statement)
+                .execute(store.pool())
+                .await
+                .unwrap_or_else(|error| panic!("idempotent DDL failed for {statement}: {error}"));
+        }
+    }
+
+    #[tokio::test]
+    async fn test_sqlite_trace_store_record_and_query() {
+        let store = SqlxTraceStore::new(IN_MEMORY_DB)
+            .await
+            .expect("in-memory sqlite pool must open");
+        let base = base_time();
+
+        for i in 0..5 {
+            store
+                .record(record_with_meta("local", base + Duration::seconds(i), i))
+                .await;
+        }
+        store
+            .record(record_with_meta(
+                "tenant-b",
+                base + Duration::seconds(99),
+                99,
+            ))
+            .await;
+
+        let records = store.query(&TraceQuery::new(50)).await;
+        assert_eq!(records.len(), 6, "every record round-trips");
+        assert_eq!(
+            records[0].tenant, "tenant-b",
+            "newest first, newest is the +99s tenant-b record"
+        );
+
+        let original = &records[0];
+        assert_eq!(
+            original.tracevault_meta,
+            TraceVaultMeta::chat("gpt-4o", 3, 99, 99, 12_345 + 99),
+            "tracevault_meta JSON must survive the round-trip"
+        );
+
+        let filtered = store.query(&TraceQuery::new(50).with_tenant("local")).await;
+        assert_eq!(filtered.len(), 5, "tenant filter works on the SQL path");
+        assert!(filtered.iter().all(|r| r.tenant == "local"));
+
+        // The composite cursor bound must carry over to the SQL path.
+        let page = store.query(&TraceQuery::new(2)).await;
+        let cursor = TraceCursor::new(
+            page.last().expect("non-empty page").created_at,
+            page.last().expect("non-empty page").id,
+        );
+        let next = store.query(&TraceQuery::new(2).with_cursor(&cursor)).await;
+        assert_eq!(next.len(), 2, "exactly one page beyond the boundary");
+        assert!(
+            next.iter().all(|r| r.id != cursor.id),
+            "the boundary record must not repeat"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn test_sqlite_trace_store_concurrent_writes() {
+        let store = Arc::new(
+            SqlxTraceStore::new(IN_MEMORY_DB)
+                .await
+                .expect("in-memory sqlite pool must open"),
+        );
+        let base = base_time();
+
+        let mut handles = Vec::new();
+        for i in 0..100 {
+            let store = Arc::clone(&store);
+            handles.push(tokio::spawn(async move {
+                store
+                    .record(record("local", base + Duration::seconds(i), i))
+                    .await;
+            }));
+        }
+        for handle in handles {
+            handle.await.expect("writer task must not panic");
+        }
+
+        let records = store.query(&TraceQuery::new(200)).await;
+        assert_eq!(records.len(), 100, "all 100 concurrent records persisted");
+        store
+            .health_check()
+            .await
+            .expect("health probe must pass on a live pool");
     }
 
     #[tokio::test]
