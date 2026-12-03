@@ -1,7 +1,7 @@
 # Build Progress — TraceVault (`PROGRESS.md`)
 
-> **Status:** `in_progress` · **Current Step:** `2` · **JSON:** [`PROGRESS.json`](./PROGRESS.json)
-> **Last updated:** 2026-12-03T22:22:04+05:00 by `worker-trace-vault`
+> **Status:** `in_progress` · **Current Step:** `3` · **JSON:** [`PROGRESS.json`](./PROGRESS.json)
+> **Last updated:** 2026-12-03T23:29:59+05:00 by `worker-trace-vault`
 >
 > **Step 0 evidence (2026-12-03):** rustc/cargo 1.99.1, Python 3.13.1, node v26.14.0, npm 11.19.0, git 2.56.1.windows.1; `opencode.json` valid JSON; `switch-model.mjs show` NVIDIA-only chains verified; clean tree at `d8fbe43`; no toolchain manifests present, so no Rust/TS/Python gates apply yet (Step 1 scaffold).
 
@@ -9,7 +9,7 @@
 |---:|---|---|---|
 | 0 | Environment & Toolchain Verification | `complete` | Full toolchain verified 2026-12-03; board Step 0 ack posted to projects/trace-vault |
 | 1 | Monorepo Scaffold & Env Templates | `complete` | Six sequential merges, gate re-run on main after each (e3eb6e8, 7b6d4b2, 11cf6c3, ba07d0a, 0745a1f, 40119d2); final `test_all.sh`: ALL 8 GATES PASSED; next 14.2.35 security bump applied |
-| 2 | Rust Policy Firewall & Budget Guards | `in_progress` | plan f07ca2f; coder dispatched for C1-C7 on main single folder |
+| 2 | Rust Policy Firewall & Budget Guards | `complete` | 44 tests PASS (36 unit + 8 integration); fmt/clippy/release gates PASS; commits 2ae7ec4→81ec6d6→ac0923a→133969a→e2ce4cb→73c57e7; coder session died of HTTP 429 mid-run, model-health switch to step-256k (02f3ad2), work re-verified independently |
 | 3 | Axum Proxy, Trace Store & Mock Upstream | `pending` | |
 | 4 | Rust vs Python Proxy Overhead Benchmark | `pending` | |
 | 5 | Python Trajectory Replay & Pytest | `pending` | |
