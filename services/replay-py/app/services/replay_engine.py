@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 
 import re
 
+from app.config import settings
 from app.models.trajectory import ToolCall, Trajectory, Step
 
 
@@ -21,14 +22,21 @@ from app.models.trajectory import ToolCall, Trajectory, Step
 # Golden trajectories directory (lazy-loaded by id)
 # ---------------------------------------------------------------------------
 
-_GOLDEN_DIR = Path(__file__).resolve().parent.parent.parent / "golden" / "trajectories"
-
-_loaded_golden: Dict[str, Trajectory] = None
-
+# Golden trajectories directory (configurable via Settings, resolved relative to __file__)
 
 def _get_golden_dir() -> Path:
-    """Return the golden trajectories directory."""
-    return _GOLDEN_DIR
+    """Return the golden trajectories directory.
+
+    ``Settings.golden_trajectories_dir`` is resolved relative to the service
+    root (``services/replay-py``) unless it is absolute, so the default
+    ``golden/trajectories`` works from any working directory.
+    """
+    golden_dir = Path(settings.golden_trajectories_dir)
+    if not golden_dir.is_absolute():
+        golden_dir = Path(__file__).resolve().parent.parent.parent / golden_dir
+    return golden_dir
+
+_loaded_golden: Dict[str, Trajectory] = None
 
 
 def _load_golden_by_id(trajectory_id: str) -> Optional[Trajectory]:
