@@ -1,11 +1,12 @@
-"""POST /replay/diff endpoint (Step 1 scaffold stub).
+"""POST /replay/diff endpoint (Step 5).
 
-The request contract (golden vs. candidate trajectories) is already validated
-against the pydantic models; the engine raises ``NotImplementedError`` until
-Step 5, which the router surfaces as HTTP 501 so the stub behaviour is honest.
+Validates the golden/candidate payload against the pydantic models (FastAPI
+returns 422 for malformed bodies) and hands the comparison to the diff
+engine. The engine is pure and synchronous, so the handler is a plain sync
+function: same inputs always produce the same ``DiffResult``.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.config import settings
@@ -14,7 +15,7 @@ from app.services.diff_engine import TrajectoryDiffEngine
 
 router = APIRouter(tags=["replay"])
 
-# TODO(Step 5): build the engine from Settings inside the app lifespan
+# TODO(Step 5+): build the engine from Settings inside the app lifespan
 # (dependency-injected) instead of a bare module-level instance.
 engine = TrajectoryDiffEngine(diff_threshold=settings.diff_threshold)
 
@@ -27,9 +28,6 @@ class ReplayDiffRequest(BaseModel):
 
 
 @router.post("/replay/diff")
-async def replay_diff(request: ReplayDiffRequest) -> DiffResult:
-    """Stub: validate the diff payload and hand it to the diff engine."""
-    try:
-        return await engine.diff(golden=request.golden, candidate=request.candidate)
-    except NotImplementedError as exc:
-        raise HTTPException(status_code=501, detail=str(exc)) from exc
+def replay_diff(request: ReplayDiffRequest) -> DiffResult:
+    """Compare the golden trajectory against the candidate one."""
+    return engine.diff(golden=request.golden, candidate=request.candidate)
