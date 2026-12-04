@@ -43,13 +43,15 @@ test.describe("flamegraph page", () => {
     expect(filtered).toBeLessThanOrEqual(20); // one page
     await expect(page.getByText("tenant-beta")).toBeHidden();
 
-    // Clear restores the unfiltered listing: the input empties and the full
-    // page (the store holds far more than one page of traces by now).
+    // Clear restores the unfiltered listing. The floor is the seeded count
+    // (3 traces): the in-memory store accumulates across runs on a
+    // long-lived server, but a fresh server has exactly the seeds, so
+    // assert the stable contract, not the accumulated page size.
     await page.getByRole("button", { name: "Clear" }).click();
     await expect(page.getByPlaceholder("Filter by tenant...")).toHaveValue("");
     await expect
       .poll(async () => rows.count(), { timeout: 15_000 })
-      .toBeGreaterThanOrEqual(20);
+      .toBeGreaterThanOrEqual(3);
   });
 
   test("selecting a trace renders the waterfall with the contract note", async ({

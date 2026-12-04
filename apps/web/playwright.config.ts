@@ -38,7 +38,14 @@ export default defineConfig({
       // environment's Playwright browser downloads kept stalling
       // mid-extraction, and the installed stable Chrome is newer and
       // already present. No extra dependency required.
-      use: { ...devices["Desktop Chrome"], channel: "chrome" },
+      // scripts/e2e.sh guards this choice (shared-cache rules): it
+      // proves the driver exists before the run, and
+      // TV_E2E_CHANNEL=chromium switches to the bundled revision
+      // (chromium-1140) for machines without a system Chrome.
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: (process.env.TV_E2E_CHANNEL as "chrome" | "chromium") || "chrome",
+      },
     },
   ],
   webServer: [
