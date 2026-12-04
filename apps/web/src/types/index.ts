@@ -32,6 +32,56 @@ export interface TraceToolCall {
   durationMs: number;
 }
 
+/** TraceVault metadata recorded alongside a trace (secret matches, tokens,
+ * cost micro-cents, budget overage). All fields are integers (u64) transported
+ * as JSON numbers; TypeScript uses `number` which maps from JSON number. */
+export interface TraceVaultMeta {
+  /** Model that served the request. */
+  model: string;
+  /** Secret matches redacted out of the request payload. */
+  secret_matches_redacted: number;
+  /** Prompt tokens charged pre-flight. */
+  prompt_tokens: number;
+  /** Completion tokens reconciled post-flight. */
+  completion_tokens: number;
+  /** Total micro-cents charged for the request (integer, never floats). */
+  total_cost_microcents: number;
+  /** Micro-cents the post-flight reconciliation could not charge because
+   * the tenant ceiling was already reached. */
+  budget_overage_microcents: number;
+}
+
+/** One trace record as recorded by the Rust proxy (the real contract for
+ * `GET /v1/traces`). The cursor uses a composite `(created_at_ms, id)` so
+ * that pagination is chronological even though span IDs are random UUIDs. */
+export interface TraceRecord {
+  /** Unique trace id. */
+  id: string;
+  /** ISO 8601 creation timestamp. */
+  createdAt: string;
+  /** Tenant that issued the request. */
+  tenant: string;
+  /** Interaction kind, e.g. "chat.completions" or "mcp.intercept". */
+  kind: string;
+  /** Short human-readable summary. */
+  summary: string;
+  /** TraceVault metadata (tokens, cost, secret matches, budget overage). */
+  tracevault_meta: TraceVaultMeta;
+}
+
+/** Response shape of `GET /v1/traces`: paginated trace listing with cursor. */
+export interface TracesListResponse {
+  /** Total number of records available (may exceed the page size). */
+  count: number;
+  /** Opaque pagination cursor for the next page, or null when the last
+   * page has been reached. Base64-encoded `created_at_ms|id`. */
+  next_cursor: string | null;
+  /** Page of trace records newest-first. */
+  traces: TraceRecord[];
+}
+
+/** Original Trace domain model (kept for compatibility with existing
+ * components that reference trace spans and tool calls). */
 export interface Trace {
   id: string;
   tenantId: string;
@@ -71,6 +121,9 @@ export interface Policy {
   rules: PolicyRule[];
 }
 
+/** Introspection response shape of `GET /v1/policies` as returned by the
+ * Rust proxy. Contains the step tag, redaction scanner stats, denylist rule
+ * counts, per-tenant budget status, and the active trace store backend. */
 export interface RuleTestResult {
   ruleId: string;
   matched: boolean;
@@ -84,10 +137,52 @@ export interface PolicyTestRequest {
   sample: string;
 }
 
+/** Introspection response shape of `GET /v1/policies` as returned by the
+ * Rust proxy. Contains the step tag, redaction scanner stats, denylist rule
+ * counts, per-tenant budget status, and the active trace store backend. */
+export interface PolicyIntrospection {
+  /** Build step tag, always "3-axum-proxy" for this proxy version. */
+  step: string;
+  /** Redaction scanner configuration. */
+  redaction: {
+    /** Number of scanner patterns currently loaded. */
+    scanner_patterns: number;
+    /** Whether entropy detection is enabled. */
+    entropy_enabled: boolean;
+  };
+  /** Denylist rule counts. */
+  denylist: {
+    /** Shell command denylist rule count. */
+    shell_rules: number;
+    /** SQL denylist rule count. */
+    sql_rules: number;
+    /** MCP tool-call denylist rule count. */
+    tool_call_rules: number;
+  };
+  /** Per-tenant budget status. */
+  budget: {
+    /** Tenant budget ceiling in micro-cents. */
+    limit_microcents: number;
+    /** Default tenant consumed micro-cents. */
+    default_tenant_consumed_microcents: number;
+    /** Note about backend state. */
+    note: string;
+  };
+  /** Active trace store backend. */
+  trace_store: {
+    /** Underlying storage backend. */
+    backend: string;
+    /** Connection string (sanitized, may be `null` in-memory). */
+    url: string | null;
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Benchmarks (Rust vs Python proxy overhead)
 // ---------------------------------------------------------------------------
 
+/** Original benchmark percentiles type (millisecond values, kept for
+ * compatibility with existing components such as BenchmarkChart). */
 export type BenchmarkEngine = "rust" | "python";
 
 export interface BenchmarkPercentiles {
@@ -96,6 +191,8 @@ export interface BenchmarkPercentiles {
   p99Ms: number;
 }
 
+/** Original BenchmarkResult type (kept for compatibility with existing
+ * components). */
 export interface BenchmarkResult {
   engine: BenchmarkEngine;
   iterations: number;
@@ -103,6 +200,149 @@ export interface BenchmarkResult {
   overhead: BenchmarkPercentiles;
   idleRssMb: number;
   loadedRssMb: number;
+}
+
+/** New benchmark result types mirroring the real `benchmarks/results.json`
+ * file shape (used by C8 static import). */
+export interface BenchmarkBaselineDirectMockUs {
+  /** Number of failed requests (should be 0 in a clean run). */
+  failed_requests: number;
+  /** Maximum latency across all samples, in microseconds. */
+  max_us: number;
+  /** Mean latency across all samples, in microseconds. */
+  mean_us: number;
+  /** Minimum latency across all samples, in microseconds. */
+  min_us: number;
+  /** Percentiles (p50, p95, p99) in microseconds. */
+  percentiles: {
+    p50_us: number;
+    p95_us: number;
+    p99_us: number;
+  };
+  /** Number of samples included in the baseline. */
+  samples: number;
+  /** Standard deviation of latency, in microseconds. */
+  stddev_us: number;
+}
+
+export interface BenchmarkByQpsRun {
+  /** Latency details for a single run. */
+  latency: {
+    /** Number of failed requests in this run. */
+    failed_requests: number;
+    /** Maximum latency, in microseconds. */
+    max_us: number;
+    /** Mean latency, in microseconds. */
+    mean_us: number;
+    /** Minimum latency, in microseconds. */
+    min_us: number;
+    /** Percentiles for this run. */
+    percentiles: {
+      p50_us: number;
+      p95_us: number;
+      p99_us: number;
+    };
+    /** Number of samples in this run. */
+    samples: number;
+    /** Standard deviation, in microseconds. */
+    stddev_us: number;
+  };
+  /** RSS memory, idle, in mebibytes. */
+  rss_idle_mb: number;
+  /** RSS memory, loaded (median of window), in mebibytes. */
+  rss_loaded_mb: number;
+  /** Number of RSS samples taken. */
+  rss_samples: number;
+  /** Run number (1-based). */
+  run: number;
+}
+
+export interface BenchmarkByQpsQps {
+  /** QPS level for this group. */
+  qps: number;
+  /** Median latency percentiles across all runs at this QPS. */
+  median: {
+    p50_us: number;
+    p95_us: number;
+    p99_us: number;
+  };
+  /** Overhead (proxy-added) percentiles, in microseconds. */
+  overhead_us: {
+    p50_us: number;
+    p95_us: number;
+    p99_us: number;
+  };
+  /** Number of successful runs at this QPS. */
+  runs: BenchmarkByQpsRun[];
+}
+
+export interface BenchmarkResultsProxy {
+  /** Baseline direct-to-mock calls (in-process, no overhead). */
+  baseline_direct_mock_us: BenchmarkBaselineDirectMockUs;
+  /** Per-QPS breakdown of proxy overhead. */
+  by_qps: {
+    [qps: number]: BenchmarkByQpsQps;
+  };
+  /** Proxy identifier. */
+  proxy: string;
+  /** Measured status label. */
+  status: string;
+}
+
+/** Full benchmark results shape, mirroring `benchmarks/results.json`. */
+export interface BenchmarkResults {
+  /** Schema version of this file format. */
+  schema_version: string;
+  /** UTC timestamp when the benchmark was run. */
+  timestamp_utc: string;
+  /** Hardware specifications on which the benchmark ran. */
+  hardware: {
+    /** Number of logical CPU cores. */
+    cpu_cores_logical: number;
+    /** CPU model string. */
+    cpu_model: string;
+    /** Operating system identifier. */
+    os: string;
+    /** Python version string. */
+    python_version: string;
+    /** Rust version string. */
+    rust_version: string;
+    /** Total RAM in gigabytes. */
+    total_ram_gb: number;
+  };
+  /** Benchmark configuration that was used. */
+  benchmark_config: {
+    /** Concurrency strategy description. */
+    concurrency: string;
+    /** Duration of each measured window, in seconds. */
+    duration_seconds: number;
+    /** Payload character count per request. */
+    payload_chars: number;
+    /** Model used for the payload. */
+    payload_model: string;
+    /** QPS levels that were measured. */
+    qps_levels: number[];
+    /** RSS sampling interval, in milliseconds. */
+    rss_sample_interval_ms: number;
+    /** Number of independent runs per QPS/configuration. */
+    runs_per_config: number;
+    /** Warm-up traffic seconds before the measured window. */
+    warmup_seconds: number;
+  };
+  /** Per-proxy results (rust and python). */
+  results: {
+    rust: BenchmarkResultsProxy;
+    python: BenchmarkResultsProxy;
+  };
+  /** Human-readable notes about the benchmark run. */
+  notes: {
+    /** General notes. */
+    general: string[];
+    /** Python-specific notes. */
+    python: string[];
+    /** Rust-specific notes. */
+    rust: string[];
+  };
 }
 
 // ---------------------------------------------------------------------------

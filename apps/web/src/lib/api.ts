@@ -7,7 +7,7 @@
  * Base URLs come from NEXT_PUBLIC_* environment variables (see .env.example).
  */
 import type {
-  Policy,
+  PolicyIntrospection,
   PolicyTestRequest,
   ReplayDiffResult,
   ReplayRunRequest,
@@ -15,6 +15,7 @@ import type {
   RuleTestResult,
   ServiceHealth,
   Trace,
+  TracesListResponse,
 } from "@/types";
 
 const PROXY_BASE_URL =
@@ -72,6 +73,31 @@ export async function fetchTraces(tenantId?: string): Promise<Trace[]> {
   );
 }
 
+/** Paginated trace listing against the real `/v1/traces` contract.
+ * Accepts an optional tenant filter, cursor, and page limit.
+ * Returns the full response shape {count, next_cursor, traces}. */
+export async function fetchTracesPaginated(
+  tenantId?: string,
+  cursor?: string,
+  limit?: number,
+): Promise<TracesListResponse> {
+  const params: Record<string, string> = {};
+  if (tenantId) {
+    params.tenant = tenantId;
+  }
+  if (cursor) {
+    params.cursor = cursor;
+  }
+  if (limit) {
+    params.limit = String(limit);
+  }
+  const queryString = new URLSearchParams(params).toString();
+  return requestJson<TracesListResponse>(
+    PROXY_BASE_URL,
+    `/v1/traces?${queryString}`,
+  );
+}
+
 export async function fetchTrace(traceId: string): Promise<Trace> {
   return requestJson<Trace>(
     PROXY_BASE_URL,
@@ -79,11 +105,8 @@ export async function fetchTrace(traceId: string): Promise<Trace> {
   );
 }
 
-export async function fetchPolicies(tenantId?: string): Promise<Policy[]> {
-  return requestJson<Policy[]>(
-    PROXY_BASE_URL,
-    `/v1/policies${tenantQuery(tenantId)}`,
-  );
+export async function fetchPolicies(): Promise<PolicyIntrospection> {
+  return requestJson<PolicyIntrospection>(PROXY_BASE_URL, "/v1/policies");
 }
 
 export async function testPolicyRule(
