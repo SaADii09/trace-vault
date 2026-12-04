@@ -67,7 +67,13 @@ mod tests {
         let payload = MockClient::payload("mock", 1000);
         assert_eq!(payload["model"], "mock");
         assert_eq!(payload["messages"][0]["role"], "user");
-        assert_eq!(payload["messages"][0]["content"].as_str().expect("string").len(), 1000);
+        assert_eq!(
+            payload["messages"][0]["content"]
+                .as_str()
+                .expect("string")
+                .len(),
+            1000
+        );
         // No OpenAI-required extras: the mock echoes whatever it is given.
         assert!(payload.get("stream").is_none());
     }
@@ -79,11 +85,18 @@ mod tests {
 
         let first = client.respond(&payload);
         for _ in 0..5 {
-            assert_eq!(client.respond(&payload), first, "same request, same response");
+            assert_eq!(
+                client.respond(&payload),
+                first,
+                "same request, same response"
+            );
         }
         // A fresh client must not change the answer: the baseline is stateless.
         assert_eq!(MockClient::new().respond(&payload), first);
-        assert_eq!(first["choices"][0]["message"]["content"], "MOCK-REPLY: " .to_owned() + &"x".repeat(1000));
+        assert_eq!(
+            first["choices"][0]["message"]["content"],
+            "MOCK-REPLY: ".to_owned() + &"x".repeat(1000)
+        );
     }
 
     #[test]
@@ -102,7 +115,10 @@ mod tests {
         let client = MockClient::new();
         let payload = MockClient::payload("mock", 1000);
         let (response, micros) = client.timed_respond(&payload);
-        assert!(micros > 0, "a 1KB mock response must take measurable time, got {micros}us");
+        assert!(
+            micros > 0,
+            "a 1KB mock response must take measurable time, got {micros}us"
+        );
         assert_eq!(response["usage"]["prompt_tokens"], 250);
     }
 }
