@@ -8,21 +8,31 @@ export interface TimelineRowProps {
   span: TraceSpan;
   /** Total trace duration used to scale the bar (milliseconds). */
   totalDurationMs: number;
-  /** Nesting depth used for indentation. */
+  /** Nesting depth for indentation; 0 for root spans. Defaults to 0 unless
+   * the span has a parent (FlamegraphView passes the real ancestor depth). */
   depth?: number;
+  /** If true, this span is currently selected (for drawer highlighting). */
+  isSelected?: boolean;
+  /** Callback when the span is clicked. */
   onSelect?: (spanId: string) => void;
 }
 
 /**
  * Single waterfall row of the flamegraph timeline.
- * Step 6 will extend this with flame-style stacked rendering and hover tooltips.
+ *
+ * The bar is positioned and scaled against `totalDurationMs`; color follows
+ * the span status; the whole row is one interactive, keyboard-operable
+ * button so there is no nested-interactive-element accessibility issue.
  */
 export function TimelineRow({
   span,
   totalDurationMs,
-  depth = 0,
+  depth,
+  isSelected,
   onSelect,
 }: TimelineRowProps) {
+  const indent = depth ?? (span.parentId != null ? 1 : 0);
+
   const leftPercent =
     totalDurationMs > 0 ? (span.startMs / totalDurationMs) * 100 : 0;
   const widthPercent =
@@ -31,34 +41,43 @@ export function TimelineRow({
       : 1;
 
   return (
-    <div className="flex items-center gap-3 border-b border-slate-100 py-1.5 text-sm last:border-b-0">
+    <button
+      type="button"
+      className={cn(
+        "flex w-full items-center gap-3 border-b border-slate-100 py-1.5 text-left text-sm last:border-b-0",
+        isSelected ? "bg-indigo-50" : "hover:bg-slate-50",
+      )}
+      onClick={() => onSelect?.(span.id)}
+      aria-label={`${span.name} span, starts at ${formatMs(
+        span.startMs,
+      )}, duration ${span.durationMs} milliseconds, status ${span.status}`}
+    >
       <span
         className="w-56 shrink-0 truncate text-slate-700"
-        style={{ paddingLeft: `${depth * 12}px` }}
+        style={{ paddingLeft: `${indent * 12}px` }}
       >
         {span.name}
       </span>
       <div className="relative h-4 flex-1 rounded bg-slate-100">
-        <button
-          type="button"
-          aria-label={`Select span ${span.name}`}
-          title={`${span.name} — ${formatMs(span.durationMs)}`}
+        <span
           className={cn(
             "absolute top-0 h-4 rounded transition-colors",
-            span.status === "error"
-              ? "bg-red-500 hover:bg-red-400"
-              : "bg-slate-500 hover:bg-slate-400",
+            isSelected
+              ? "bg-indigo-500"
+              : span.status === "error"
+                ? "bg-red-500"
+                : "bg-slate-500",
           )}
           style={{
             left: `${leftPercent}%`,
             width: `${widthPercent}%`,
           }}
-          onClick={() => onSelect?.(span.id)}
+          title={`${span.name} — ${formatMs(span.durationMs)}`}
         />
       </div>
       <span className="w-20 shrink-0 text-right text-xs text-slate-500">
         {formatMs(span.durationMs)}
       </span>
-    </div>
+    </button>
   );
 }
