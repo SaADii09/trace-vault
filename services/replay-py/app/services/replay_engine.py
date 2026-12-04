@@ -24,6 +24,7 @@ from app.models.trajectory import ToolCall, Trajectory, Step
 
 # Golden trajectories directory (configurable via Settings, resolved relative to __file__)
 
+
 def _get_golden_dir() -> Path:
     """Return the golden trajectories directory.
 
@@ -35,6 +36,7 @@ def _get_golden_dir() -> Path:
     if not golden_dir.is_absolute():
         golden_dir = Path(__file__).resolve().parent.parent.parent / golden_dir
     return golden_dir
+
 
 _loaded_golden: Dict[str, Trajectory] = None
 
@@ -103,14 +105,20 @@ def _looks_like_sql(payload: str) -> bool:
     return any(r.search(payload) for r in _SQL_PATTERNS)
 
 
-def _tool_call_matches(rule_keyword_list: List[str], argument_fields: List[str],
-                       value_regexes: List, tool_name: str, payload: str) -> bool:
+def _tool_call_matches(
+    rule_keyword_list: List[str],
+    argument_fields: List[str],
+    value_regexes: List,
+    tool_name: str,
+    payload: str,
+) -> bool:
     """Check one compiled tool-call rule against tool_name and payload JSON."""
     lowered = tool_name.lower()
     if not any(kw in lowered for kw in rule_keyword_list):
         return False
     try:
         import json as _json
+
         value = _json.loads(payload) if isinstance(payload, str) else payload
     except (_json.JSONDecodeError, Exception):
         return False
@@ -129,57 +137,96 @@ def _tool_call_matches(rule_keyword_list: List[str], argument_fields: List[str],
 
 # Frozen policy snapshot v1.0.0
 _SHELL_RULES = [
-    {"id": "shell-rm-rf", "description": "Recursive force delete",
-     "regex": re.compile(r"rm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+\S+")},
-    {"id": "shell-curl-pipe-sh", "description": "Remote script piped into a shell",
-     "regex": re.compile(r"curl\s+\S+\s*\|\s*(ba|z)?sh")},
-    {"id": "shell-mkfs", "description": "Filesystem format",
-     "regex": re.compile(r"\bmkfs(\.[a-z0-9]+)?\b")},
-    {"id": "shell-dd-of-disk", "description": "Raw disk overwrite via dd",
-     "regex": re.compile(r"\bdd\b[^|;&]*\bof=/dev/")},
-    {"id": "shell-chmod-777", "description": "World-writable permission change",
-     "regex": re.compile(r"\bchmod\s+(-R\s+)?777\b")},
+    {
+        "id": "shell-rm-rf",
+        "description": "Recursive force delete",
+        "regex": re.compile(r"rm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+\S+"),
+    },
+    {
+        "id": "shell-curl-pipe-sh",
+        "description": "Remote script piped into a shell",
+        "regex": re.compile(r"curl\s+\S+\s*\|\s*(ba|z)?sh"),
+    },
+    {
+        "id": "shell-mkfs",
+        "description": "Filesystem format",
+        "regex": re.compile(r"\bmkfs(\.[a-z0-9]+)?\b"),
+    },
+    {
+        "id": "shell-dd-of-disk",
+        "description": "Raw disk overwrite via dd",
+        "regex": re.compile(r"\bdd\b[^|;&]*\bof=/dev/"),
+    },
+    {
+        "id": "shell-chmod-777",
+        "description": "World-writable permission change",
+        "regex": re.compile(r"\bchmod\s+(-R\s+)?777\b"),
+    },
 ]
 
 _SQL_RULES = [
-    {"id": "sql-drop-table", "description": "DROP TABLE statement",
-     "regex": re.compile(r"(?i)\bDROP\s+TABLE\b")},
-    {"id": "sql-delete-unbounded", "description": "DELETE without a WHERE clause",
-     "regex": re.compile(r"(?i)DELETE\s+FROM\s+\S+\s*;")},
-    {"id": "sql-truncate-table", "description": "TRUNCATE TABLE statement",
-     "regex": re.compile(r"(?i)\bTRUNCATE\s+TABLE\b")},
-    {"id": "sql-drop-database", "description": "DROP DATABASE/SCHEMA statement",
-     "regex": re.compile(r"(?i)\bDROP\s+(DATABASE|SCHEMA)\b")},
+    {
+        "id": "sql-drop-table",
+        "description": "DROP TABLE statement",
+        "regex": re.compile(r"(?i)\bDROP\s+TABLE\b"),
+    },
+    {
+        "id": "sql-delete-unbounded",
+        "description": "DELETE without a WHERE clause",
+        "regex": re.compile(r"(?i)DELETE\s+FROM\s+\S+\s*;"),
+    },
+    {
+        "id": "sql-truncate-table",
+        "description": "TRUNCATE TABLE statement",
+        "regex": re.compile(r"(?i)\bTRUNCATE\s+TABLE\b"),
+    },
+    {
+        "id": "sql-drop-database",
+        "description": "DROP DATABASE/SCHEMA statement",
+        "regex": re.compile(r"(?i)\bDROP\s+(DATABASE|SCHEMA)\b"),
+    },
 ]
 
 _TOOL_CALL_RULES = [
-    {"id": "tool-shell-exec", "description": "Shell command execution via tool argument",
-     "tool_name_keywords": ["shell", "exec", "command"],
-     "argument_fields": ["command"],
-     "value_regexes": [
-         re.compile(r"rm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+\S+"),
-         re.compile(r"curl\s+\S+\s*\|\s*(ba|z)?sh"),
-         re.compile(r"\bmkfs(\.[a-z0-9]+)?\b"),
-         re.compile(r"\bdd\b[^|;&]*\bof=/dev/"),
-         re.compile(r"\bchmod\s+(-R\s+)?777\b"),
-     ]},
-    {"id": "tool-sql-exec", "description": "SQL execution via tool argument",
-     "tool_name_keywords": ["sql", "query", "database"],
-     "argument_fields": ["query", "statement"],
-     "value_regexes": [
-         re.compile(r"(?i)\bDROP\s+TABLE\b"),
-         re.compile(r"(?i)DELETE\s+FROM\s+\S+\s*;"),
-         re.compile(r"(?i)\bTRUNCATE\s+TABLE\b"),
-         re.compile(r"(?i)\bDROP\s+(DATABASE|SCHEMA)\b"),
-     ]},
-    {"id": "tool-file-write-sensitive", "description": "File write to a sensitive path",
-     "tool_name_keywords": ["write", "file"],
-     "argument_fields": ["path"],
-     "value_regexes": [re.compile(r"(?i)(/etc/|/root/|\.ssh/|\.env\b|id_rsa)")]},
-    {"id": "tool-network-egress", "description": "Network egress (URL allowlist lands in a later step)",
-     "tool_name_keywords": ["http", "fetch", "curl", "request"],
-     "argument_fields": ["url"],
-     "value_regexes": []},
+    {
+        "id": "tool-shell-exec",
+        "description": "Shell command execution via tool argument",
+        "tool_name_keywords": ["shell", "exec", "command"],
+        "argument_fields": ["command"],
+        "value_regexes": [
+            re.compile(r"rm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s+)+\S+"),
+            re.compile(r"curl\s+\S+\s*\|\s*(ba|z)?sh"),
+            re.compile(r"\bmkfs(\.[a-z0-9]+)?\b"),
+            re.compile(r"\bdd\b[^|;&]*\bof=/dev/"),
+            re.compile(r"\bchmod\s+(-R\s+)?777\b"),
+        ],
+    },
+    {
+        "id": "tool-sql-exec",
+        "description": "SQL execution via tool argument",
+        "tool_name_keywords": ["sql", "query", "database"],
+        "argument_fields": ["query", "statement"],
+        "value_regexes": [
+            re.compile(r"(?i)\bDROP\s+TABLE\b"),
+            re.compile(r"(?i)DELETE\s+FROM\s+\S+\s*;"),
+            re.compile(r"(?i)\bTRUNCATE\s+TABLE\b"),
+            re.compile(r"(?i)\bDROP\s+(DATABASE|SCHEMA)\b"),
+        ],
+    },
+    {
+        "id": "tool-file-write-sensitive",
+        "description": "File write to a sensitive path",
+        "tool_name_keywords": ["write", "file"],
+        "argument_fields": ["path"],
+        "value_regexes": [re.compile(r"(?i)(/etc/|/root/|\.ssh/|\.env\b|id_rsa)")],
+    },
+    {
+        "id": "tool-network-egress",
+        "description": "Network egress (URL allowlist lands in a later step)",
+        "tool_name_keywords": ["http", "fetch", "curl", "request"],
+        "argument_fields": ["url"],
+        "value_regexes": [],
+    },
 ]
 
 
@@ -207,12 +254,17 @@ def _policy_evaluate(tool_name: Optional[str], payload: str) -> dict:
     # 3. Tool-call denylist on MCP tool invocations
     if tool_name is not None:
         for rule in _TOOL_CALL_RULES:
-            if _tool_call_matches(rule["tool_name_keywords"],
-                                  rule["argument_fields"],
-                                  rule["value_regexes"],
-                                  tool_name, payload):
+            if _tool_call_matches(
+                rule["tool_name_keywords"],
+                rule["argument_fields"],
+                rule["value_regexes"],
+                tool_name,
+                payload,
+            ):
                 allow = False
-                reasons.append(f"tool-call denylist: {rule['id']} ({rule['description']})")
+                reasons.append(
+                    f"tool-call denylist: {rule['id']} ({rule['description']})"
+                )
                 break
 
     return {"allow": allow, "reasons": reasons}
@@ -223,9 +275,18 @@ def _policy_evaluate(tool_name: Optional[str], payload: str) -> dict:
 # ---------------------------------------------------------------------------
 
 _MODEL_PRICING: Dict[str, Dict[str, int]] = {
-    "gpt-4o": {"prompt_microcents_per_1k": 250_000, "completion_microcents_per_1k": 1_000_000},
-    "gpt-4o-mini": {"prompt_microcents_per_1k": 15_000, "completion_microcents_per_1k": 60_000},
-    "gpt-3.5-turbo": {"prompt_microcents_per_1k": 50_000, "completion_microcents_per_1k": 150_000},
+    "gpt-4o": {
+        "prompt_microcents_per_1k": 250_000,
+        "completion_microcents_per_1k": 1_000_000,
+    },
+    "gpt-4o-mini": {
+        "prompt_microcents_per_1k": 15_000,
+        "completion_microcents_per_1k": 60_000,
+    },
+    "gpt-3.5-turbo": {
+        "prompt_microcents_per_1k": 50_000,
+        "completion_microcents_per_1k": 150_000,
+    },
     "mock": {"prompt_microcents_per_1k": 1, "completion_microcents_per_1k": 1},
 }
 
@@ -244,13 +305,16 @@ def _compute_cost(model: str, prompt_tokens: int, completion_tokens: int) -> int
     """Compute the micro-cent cost of prompt + completion tokens for model."""
     pricing = _pricing_for(model)
     prompt_cost = _scaled_cost(prompt_tokens, pricing["prompt_microcents_per_1k"])
-    completion_cost = _scaled_cost(completion_tokens, pricing["completion_microcents_per_1k"])
+    completion_cost = _scaled_cost(
+        completion_tokens, pricing["completion_microcents_per_1k"]
+    )
     return prompt_cost + completion_cost
 
 
 # ---------------------------------------------------------------------------
 # Deterministic hash using seed + step_index (stable seeded hash)
 # ---------------------------------------------------------------------------
+
 
 def _stable_seeded_hash(value: Any, seed: int) -> int:
     """Deterministic hash of a value plus seed, matching Rust DefaultHasher behaviour.
@@ -369,8 +433,9 @@ class DeterministicReplayEngine:
             self._golden_cache[trajectory_id] = trajectory
         return trajectory
 
-    def _deterministic_mock_response(self, model: str, messages: List[dict],
-                                     seed: int, step_index: int) -> dict:
+    def _deterministic_mock_response(
+        self, model: str, messages: List[dict], seed: int, step_index: int
+    ) -> dict:
         """Generate a deterministic mock completion using seed+step_index."""
         run_seed = seed + step_index
         return _create_mock_completion(model, messages, run_seed)
@@ -379,8 +444,9 @@ class DeterministicReplayEngine:
         """Apply the frozen v1.0.0 policy evaluation to a tool call."""
         return _policy_evaluate(tool_name, payload)
 
-    def _compute_step_cost(self, model: str, prompt_tokens: int,
-                           completion_tokens: int) -> int:
+    def _compute_step_cost(
+        self, model: str, prompt_tokens: int, completion_tokens: int
+    ) -> int:
         """Compute micro-cent cost using integer math only."""
         return _compute_cost(model, prompt_tokens, completion_tokens)
 
@@ -411,20 +477,26 @@ class DeterministicReplayEngine:
                 # Generate deterministic mock response
                 # Use step content/role to reconstruct messages minimal representation
                 mock_response = self._deterministic_mock_response(
-                    model, [{"role": step.role, "content": step.content or ""}],
-                    trajectory.metadata.get("seed", 42), step.index
+                    model,
+                    [{"role": step.role, "content": step.content or ""}],
+                    trajectory.metadata.get("seed", 42),
+                    step.index,
                 )
 
                 # Compute tool call result from mock response
                 new_arguments = dict(tool_call.arguments) if tool_call.arguments else {}
 
                 # Apply policy evaluation
-                policy_result = self._apply_policy(tool_call.name, json.dumps(new_arguments, sort_keys=True))
+                policy_result = self._apply_policy(
+                    tool_call.name, json.dumps(new_arguments, sort_keys=True)
+                )
 
                 # Determine the result based on policy
                 if not policy_result["allow"]:
                     # Policy blocked - return error result
-                    new_result = {"error": f"Policy blocked: {', '.join(policy_result['reasons'])}"}
+                    new_result = {
+                        "error": f"Policy blocked: {', '.join(policy_result['reasons'])}"
+                    }
                     new_duration_ms = 0.0
                 else:
                     # Policy allowed - generate mock completion result
@@ -443,7 +515,9 @@ class DeterministicReplayEngine:
                 usage = mock_response.get("usage", {})
                 prompt_tokens = usage.get("prompt_tokens", 0)
                 completion_tokens = usage.get("completion_tokens", 0)
-                call_cost = self._compute_step_cost(model, prompt_tokens, completion_tokens)
+                call_cost = self._compute_step_cost(
+                    model, prompt_tokens, completion_tokens
+                )
                 total_cost_microcents += call_cost
 
                 # Build new ToolCall with deterministic results
@@ -491,7 +565,9 @@ class DeterministicReplayEngine:
         }
 
         # Use the model from the original trajectory or a candidate override
-        new_model = trajectory.metadata.get("override_model", trajectory.model or "gpt-4o-mini")
+        new_model = trajectory.metadata.get(
+            "override_model", trajectory.model or "gpt-4o-mini"
+        )
 
         new_trajectory = Trajectory(
             id=trajectory.id,

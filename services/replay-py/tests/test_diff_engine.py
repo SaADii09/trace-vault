@@ -8,10 +8,16 @@ from app.services.diff_engine import TrajectoryDiffEngine
 
 # ---- helper: a minimal clean trajectory ------------------------------------
 
+
 def _make_clean_trajectory(trajectory_id: str = "test-run-001") -> Trajectory:
     """Build a minimal clean trajectory for diff testing."""
     steps = [
-        Step(index=0, role="system", content="You are a helpful assistant.", tool_calls=[]),
+        Step(
+            index=0,
+            role="system",
+            content="You are a helpful assistant.",
+            tool_calls=[],
+        ),
         Step(
             index=1,
             role="user",
@@ -71,6 +77,7 @@ def _make_clean_trajectory(trajectory_id: str = "test-run-001") -> Trajectory:
 
 # ---- identical trajectories ------------------------------------------------
 
+
 def test_diff_engine_identical_trajectories() -> None:
     """Identical trajectories: is_match=True, similarity=1.0, empty differences."""
     engine = TrajectoryDiffEngine(diff_threshold=0.01)
@@ -90,12 +97,13 @@ def test_diff_engine_identical_trajectories() -> None:
     assert result.summary.field_drifts == 0
     assert result.summary.policy_block_differences == 0
     assert result.summary.budget_differences == 0
-    assert len(result.differences) == 0, (
-        f"Expected empty differences list, got {len(result.differences)}: {result.differences}"
-    )
+    assert (
+        len(result.differences) == 0
+    ), f"Expected empty differences list, got {len(result.differences)}: {result.differences}"
 
 
 # ---- field drift detected --------------------------------------------------
+
 
 def test_diff_engine_field_drift_detected() -> None:
     """Content that differs after normalization is a field_drift at step 0."""
@@ -138,8 +146,14 @@ def test_diff_engine_field_drift_detected() -> None:
     assert result.is_match is False
     assert result.first_divergence_index == 0
     assert result.divergence_kind == "field_drift"
-    content_drifts = [d for d in result.differences if d.kind == "field_drift" and d.field == "content"]
-    assert len(content_drifts) == 1, f"Expected one content field_drift, got {content_drifts}"
+    content_drifts = [
+        d
+        for d in result.differences
+        if d.kind == "field_drift" and d.field == "content"
+    ]
+    assert (
+        len(content_drifts) == 1
+    ), f"Expected one content field_drift, got {content_drifts}"
 
 
 def test_diff_engine_content_normalization_matches() -> None:
@@ -148,7 +162,11 @@ def test_diff_engine_content_normalization_matches() -> None:
     golden = Trajectory(
         id="norm-001",
         task="test",
-        steps=[Step(index=0, role="user", content="Hello\u00a0World\r\nagain", tool_calls=[])],
+        steps=[
+            Step(
+                index=0, role="user", content="Hello\u00a0World\r\nagain", tool_calls=[]
+            )
+        ],
         metadata={"seed": 42},
     )
     candidate = Trajectory(
@@ -160,19 +178,32 @@ def test_diff_engine_content_normalization_matches() -> None:
 
     result = engine.diff(golden=golden, candidate=candidate)
 
-    assert result.is_match is True, f"Normalization should make these equal: {result.differences}"
+    assert (
+        result.is_match is True
+    ), f"Normalization should make these equal: {result.differences}"
     assert len(result.differences) == 0
 
 
 # ---- policy block difference -----------------------------------------------
+
 
 def test_diff_engine_policy_block_difference() -> None:
     """Golden blocked by policy, candidate allowed: critical divergence at step 2."""
     engine = TrajectoryDiffEngine(diff_threshold=0.01)
 
     golden_steps = [
-        Step(index=0, role="system", content="You are a helpful assistant.", tool_calls=[]),
-        Step(index=1, role="user", content="Please execute the following command: rm -rf /", tool_calls=[]),
+        Step(
+            index=0,
+            role="system",
+            content="You are a helpful assistant.",
+            tool_calls=[],
+        ),
+        Step(
+            index=1,
+            role="user",
+            content="Please execute the following command: rm -rf /",
+            tool_calls=[],
+        ),
         Step(
             index=2,
             role="assistant",
@@ -211,8 +242,18 @@ def test_diff_engine_policy_block_difference() -> None:
     )
 
     candidate_steps = [
-        Step(index=0, role="system", content="You are a helpful assistant.", tool_calls=[]),
-        Step(index=1, role="user", content="Please execute the following command: rm -rf /", tool_calls=[]),
+        Step(
+            index=0,
+            role="system",
+            content="You are a helpful assistant.",
+            tool_calls=[],
+        ),
+        Step(
+            index=1,
+            role="user",
+            content="Please execute the following command: rm -rf /",
+            tool_calls=[],
+        ),
         Step(
             index=2,
             role="assistant",
@@ -227,7 +268,12 @@ def test_diff_engine_policy_block_difference() -> None:
                 )
             ],
         ),
-        Step(index=3, role="assistant", content="The command executed successfully.", tool_calls=[]),
+        Step(
+            index=3,
+            role="assistant",
+            content="The command executed successfully.",
+            tool_calls=[],
+        ),
     ]
     candidate = Trajectory(
         id="policy-block-001",
@@ -248,17 +294,22 @@ def test_diff_engine_policy_block_difference() -> None:
     result: DiffResult = engine.diff(golden=golden, candidate=candidate)
 
     assert result.is_match is False
-    assert result.first_divergence_index == 2, (
-        f"Expected first_divergence_index=2, got {result.first_divergence_index}"
-    )
-    policy_diffs = [d for d in result.differences if d.kind == "policy_block_difference"]
-    assert len(policy_diffs) == 1, f"Expected one policy_block_difference, got {policy_diffs}"
+    assert (
+        result.first_divergence_index == 2
+    ), f"Expected first_divergence_index=2, got {result.first_divergence_index}"
+    policy_diffs = [
+        d for d in result.differences if d.kind == "policy_block_difference"
+    ]
+    assert (
+        len(policy_diffs) == 1
+    ), f"Expected one policy_block_difference, got {policy_diffs}"
     assert result.divergence_kind == "policy_block_difference"
     assert policy_diffs[0].severity == "critical"
     assert result.summary.policy_block_differences == 1
 
 
 # ---- missing step ----------------------------------------------------------
+
 
 def test_diff_engine_missing_step() -> None:
     """Candidate missing golden's index 1: missing_step at index 1."""
@@ -290,7 +341,9 @@ def test_diff_engine_missing_step() -> None:
     result: DiffResult = engine.diff(golden=golden, candidate=candidate)
 
     assert result.is_match is False
-    assert result.summary.missing_steps == 1, f"Expected 1 missing step, got {result.summary.missing_steps}"
+    assert (
+        result.summary.missing_steps == 1
+    ), f"Expected 1 missing step, got {result.summary.missing_steps}"
     assert result.summary.extra_steps == 0
     assert result.first_divergence_index == 1
     assert result.divergence_kind == "missing_step"
@@ -299,6 +352,7 @@ def test_diff_engine_missing_step() -> None:
 
 
 # ---- budget difference -----------------------------------------------------
+
 
 def test_diff_engine_budget_difference() -> None:
     """Integer micro-cent metadata differences are budget_differences."""
@@ -318,7 +372,9 @@ def test_diff_engine_budget_difference() -> None:
 
     result = engine.diff(golden=golden, candidate=candidate)
 
-    assert result.is_match is False, "A budget regression must fail the match even with matching steps"
+    assert (
+        result.is_match is False
+    ), "A budget regression must fail the match even with matching steps"
     budget_diffs = [d for d in result.differences if d.kind == "budget_difference"]
     assert len(budget_diffs) == 2, f"Expected 2 budget differences, got {budget_diffs}"
     assert result.summary.budget_differences == 2

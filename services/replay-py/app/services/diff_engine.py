@@ -26,7 +26,14 @@ import json
 import re
 from typing import Any
 
-from app.models.trajectory import DiffDetail, DiffResult, DiffSummary, Step, ToolCall, Trajectory
+from app.models.trajectory import (
+    DiffDetail,
+    DiffResult,
+    DiffSummary,
+    Step,
+    ToolCall,
+    Trajectory,
+)
 
 # Severity ordering: later = more severe. Used to pick the headline
 # ``divergence_kind`` for a step and to order nothing else.
@@ -100,7 +107,9 @@ class TrajectoryDiffEngine:
             # No step-level difference diverged; surface the highest-severity
             # trajectory-level difference (e.g. budget drift) as the kind with
             # a None index — no step diverged.
-            ranked = sorted(details_sorted, key=lambda d: -_SEVERITY_RANK.get(d.severity, 0))
+            ranked = sorted(
+                details_sorted, key=lambda d: -_SEVERITY_RANK.get(d.severity, 0)
+            )
             first_kind = ranked[0].kind
 
         total = max(len(golden.steps), len(candidate.steps))
@@ -120,7 +129,9 @@ class TrajectoryDiffEngine:
             policy_block_differences=sum(
                 1 for d in details_sorted if d.kind == "policy_block_difference"
             ),
-            budget_differences=sum(1 for d in details_sorted if d.kind == "budget_difference"),
+            budget_differences=sum(
+                1 for d in details_sorted if d.kind == "budget_difference"
+            ),
         )
 
         return DiffResult(
@@ -151,7 +162,9 @@ class TrajectoryDiffEngine:
                 )
             )
 
-        if self._normalize_text(golden.content) != self._normalize_text(candidate.content):
+        if self._normalize_text(golden.content) != self._normalize_text(
+            candidate.content
+        ):
             details.append(
                 DiffDetail(
                     step_index=index,
@@ -163,7 +176,9 @@ class TrajectoryDiffEngine:
                 )
             )
 
-        details.extend(self._diff_tool_calls(golden.tool_calls, candidate.tool_calls, index))
+        details.extend(
+            self._diff_tool_calls(golden.tool_calls, candidate.tool_calls, index)
+        )
         return details
 
     def _diff_tool_calls(
@@ -211,7 +226,9 @@ class TrajectoryDiffEngine:
                         severity="major",
                     )
                 )
-            if self._canonical(golden_call.arguments) != self._canonical(candidate_call.arguments):
+            if self._canonical(golden_call.arguments) != self._canonical(
+                candidate_call.arguments
+            ):
                 details.append(
                     DiffDetail(
                         step_index=index,
@@ -235,7 +252,9 @@ class TrajectoryDiffEngine:
                         severity="critical",
                     )
                 )
-            elif self._canonical(golden_call.result) != self._canonical(candidate_call.result):
+            elif self._canonical(golden_call.result) != self._canonical(
+                candidate_call.result
+            ):
                 details.append(
                     DiffDetail(
                         step_index=index,
@@ -273,7 +292,9 @@ class TrajectoryDiffEngine:
             return golden_call.error, candidate_call.error
         return None
 
-    def _diff_budget(self, golden: Trajectory, candidate: Trajectory) -> list[DiffDetail]:
+    def _diff_budget(
+        self, golden: Trajectory, candidate: Trajectory
+    ) -> list[DiffDetail]:
         details: list[DiffDetail] = []
         for field in _BUDGET_FIELDS:
             golden_value = golden.metadata.get(field)
@@ -298,7 +319,9 @@ class TrajectoryDiffEngine:
         """Normalize NBSP/CRLF/CR and collapse whitespace; ``None`` passes through."""
         if text is None:
             return None
-        normalized = text.replace("\u00a0", " ").replace("\r\n", "\n").replace("\r", "\n")
+        normalized = (
+            text.replace("\u00a0", " ").replace("\r\n", "\n").replace("\r", "\n")
+        )
         normalized = re.sub(r"\s+", " ", normalized)
         return normalized.strip()
 

@@ -1,11 +1,8 @@
 """Replay diff HTTP tests (Step 5)."""
 
 from fastapi.testclient import TestClient
-from httpx import AsyncClient, ASGITransport
 import json
-import pytest
 
-from app.main import app
 from app.models.trajectory import ToolCall
 
 
@@ -46,7 +43,9 @@ def test_replay_diff_happy_path(client: TestClient) -> None:
 
     response = client.post("/replay/diff", json=payload)
 
-    assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+    assert (
+        response.status_code == 200
+    ), f"Expected 200, got {response.status_code}: {response.text}"
     data = response.json()
 
     # Should be a DiffResult object
@@ -99,11 +98,26 @@ def test_replay_diff_extra_step_graceful(client: TestClient) -> None:
 
     # Candidate has 5 steps (extra steps beyond the golden's single system step)
     candidate_steps = [
-        Step(index=0, role="system", content="You are a helpful assistant.", tool_calls=[]),
+        Step(
+            index=0,
+            role="system",
+            content="You are a helpful assistant.",
+            tool_calls=[],
+        ),
         Step(index=1, role="user", content="Hello, world!", tool_calls=[]),
-        Step(index=2, role="assistant", content=None, tool_calls=[
-            ToolCall(id="call-001", name="search", arguments={"query": "test"}, result={"findings": ["test result"]})
-        ]),
+        Step(
+            index=2,
+            role="assistant",
+            content=None,
+            tool_calls=[
+                ToolCall(
+                    id="call-001",
+                    name="search",
+                    arguments={"query": "test"},
+                    result={"findings": ["test result"]},
+                )
+            ],
+        ),
         Step(index=3, role="assistant", content="Test summary", tool_calls=[]),
         Step(index=4, role="assistant", content="Final note", tool_calls=[]),
     ]
@@ -117,19 +131,21 @@ def test_replay_diff_extra_step_graceful(client: TestClient) -> None:
 
     response = client.post("/replay/diff", json=payload)
 
-    assert response.status_code == 200, f"Expected 200, got {response.status_code}: {response.text}"
+    assert (
+        response.status_code == 200
+    ), f"Expected 200, got {response.status_code}: {response.text}"
     data = response.json()
 
     # Should detect extra steps in candidate
-    assert data["summary"]["extra_steps"] > 0, (
-        f"Expected extra_steps > 0, got {data['summary']['extra_steps']}"
-    )
+    assert (
+        data["summary"]["extra_steps"] > 0
+    ), f"Expected extra_steps > 0, got {data['summary']['extra_steps']}"
     # is_match should be False due to step count difference
     assert data["is_match"] is False, "Expected is_match=False when step counts differ"
     # Should have extra_step in divergence kind
-    assert data["divergence_kind"] == "extra_step", (
-        f"Expected divergence_kind=extra_step, got {data['divergence_kind']}"
-    )
+    assert (
+        data["divergence_kind"] == "extra_step"
+    ), f"Expected divergence_kind=extra_step, got {data['divergence_kind']}"
 
 
 def test_replay_diff_malformed_payload_422(client: TestClient) -> None:
@@ -142,6 +158,6 @@ def test_replay_diff_malformed_payload_422(client: TestClient) -> None:
 
     response = client.post("/replay/diff", json=payload)
 
-    assert response.status_code == 422, (
-        f"Expected 422, got {response.status_code}: {response.text}"
-    )
+    assert (
+        response.status_code == 422
+    ), f"Expected 422, got {response.status_code}: {response.text}"

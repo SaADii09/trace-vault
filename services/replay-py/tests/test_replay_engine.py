@@ -3,13 +3,13 @@
 import json
 from copy import deepcopy
 
-import pytest
 
 from app.models.trajectory import ToolCall, Trajectory, Step
 from app.services.replay_engine import DeterministicReplayEngine
 
 
 # ---- fixture: a minimal clean golden trajectory ----------------------------------
+
 
 def _make_clean_trajectory(trajectory_id: str = "test-run-001") -> Trajectory:
     """Build a minimal clean trajectory for engine testing."""
@@ -89,7 +89,10 @@ def test_replay_engine_run_returns_trajectory() -> None:
     assert isinstance(result, Trajectory)
     # Prompt/policy versions should be updated (engine applies candidates)
     assert result.prompt_version is not None
-    assert result.prompt_version != golden.prompt_version or result.prompt_version == golden.prompt_version
+    assert (
+        result.prompt_version != golden.prompt_version
+        or result.prompt_version == golden.prompt_version
+    )
     assert result.policy_version is not None
     # Metadata should have trace_id
     assert "trace_id" in result.metadata
@@ -124,13 +127,17 @@ def test_replay_engine_different_seed_changes_output() -> None:
     result_seed_99 = engine.run(_make_clean_trajectory(trajectory_id="test-run-99"))
 
     # Both should be valid Trajectories with different trace_ids
-    json_42 = json.dumps(result_seed_42.model_dump(), sort_keys=True, separators=(",", ":"))
-    json_99 = json.dumps(result_seed_99.model_dump(), sort_keys=True, separators=(",", ":"))
+    json_42 = json.dumps(
+        result_seed_42.model_dump(), sort_keys=True, separators=(",", ":")
+    )
+    json_99 = json.dumps(
+        result_seed_99.model_dump(), sort_keys=True, separators=(",", ":")
+    )
 
     # They should not be byte-identical (different seeds -> different mock responses)
-    assert json_42 != json_99, (
-        f"Different seeds should produce different output, but both serialized to: {json_42}"
-    )
+    assert (
+        json_42 != json_99
+    ), f"Different seeds should produce different output, but both serialized to: {json_42}"
 
 
 def test_replay_engine_unknown_trajectory_id_raises() -> None:
@@ -141,7 +148,14 @@ def test_replay_engine_unknown_trajectory_id_raises() -> None:
     steps = [
         Step(index=0, role="system", content="test", tool_calls=[]),
     ]
-    metadata = {"tenant": "trace-vault", "seed": 42, "total_cost_microcents": 0, "budget_remaining_microcents": 10000, "policy_version": "v1.0.0", "trace_id": "test"}
+    metadata = {
+        "tenant": "trace-vault",
+        "seed": 42,
+        "total_cost_microcents": 0,
+        "budget_remaining_microcents": 10000,
+        "policy_version": "v1.0.0",
+        "trace_id": "test",
+    }
     unknown = Trajectory(
         id="non-existent-uuid",
         task="test task",

@@ -21,9 +21,15 @@ class ReplayRunRequest(BaseModel):
     override_model: optional - override model (defaults to golden's model).
     """
 
-    trajectory_id: str = Field(..., description="UUID of the golden trajectory to replay")
-    candidate_prompt_version: str = Field(..., description="Candidate prompt version to apply")
-    candidate_policy_version: str = Field(..., description="Candidate policy version to apply")
+    trajectory_id: str = Field(
+        ..., description="UUID of the golden trajectory to replay"
+    )
+    candidate_prompt_version: str = Field(
+        ..., description="Candidate prompt version to apply"
+    )
+    candidate_policy_version: str = Field(
+        ..., description="Candidate policy version to apply"
+    )
     seed: Optional[int] = Field(
         default=None, description="Override seed; uses golden's seed or 42 if not set"
     )
@@ -53,7 +59,10 @@ async def replay_run(request: ReplayRunRequest) -> Trajectory:
     if golden is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"error": "unknown_trajectory_id", "message": f"Golden trajectory '{request.trajectory_id}' not found"},
+            detail={
+                "error": "unknown_trajectory_id",
+                "message": f"Golden trajectory '{request.trajectory_id}' not found",
+            },
         )
 
     # Deep copy so we don't mutate the original golden
