@@ -13,7 +13,7 @@
 | 3 | Axum Proxy, Trace Store & Mock Upstream | `complete` | 68 tests PASS (51 unit + 17 integration) verified by orchestrator; C1-C11 (207925a→1399747); note: sqlite DATABASE_URL needs `?mode=rwc` or it falls back to in-memory — carry into Step 9 manifests |
 | 4 | Rust vs Python Proxy Overhead Benchmark | `complete` | Full matrix measured + committed 773bfd7 (results.json + REPORT.md): Rust overhead p50 488-512us flat vs Python 2250-3729us (4.4-7.4x); p99 Rust <=758us vs Python up to 83.6ms under load; RSS 13MB vs 58-82MB; harness-load caveat documented |
 | 5 | Python Trajectory Replay & Pytest | `complete` | 43 pytest PASS, ruff/black clean; commits 87f680a→9da4942; diff engine + /replay/diff + goldens + round-trip; integrity trail in ledger notes |
-| 6 | Next.js Flamegraph & Policy UI | `in_progress` | Plan 87459cb; C1 eda9fc3 (types+api), C2 00d44ce (Badge+TraceList), C3 bb8601a (waterfall, orchestrator-recovered after 429 death; JSX + `<script>` bugs fixed, real contracts); C4 in flight; ledger notes carry the contract correction + model-switch trail |
+| 6 | Next.js Flamegraph & Policy UI | `complete` | ALL 8 REPO GATES PASS (web lint/typecheck/build + rust + pytest + bash -n); commits eda9fc3→320407e (C1-C10); contract corrections: no span-detail endpoint (UI-side sample waterfall, documented), /v1/policies exposes no rule patterns (tester POSTs real /v1/mcp/intercept and shows live verdict), benchmark page statically imports results.json; C4-C10 orchestrator-implemented after the 429 storm killed both coder dispatches (recorded in ledger) |
 | 7 | Full Self-Test Suite & Playwright E2E | `pending` | |
 | 8 | GitHub Actions CI & Acceptance Check | `pending` | |
 | 9 | Free-First Deploy Manifests & Optional AWS IaC | `pending` | |
