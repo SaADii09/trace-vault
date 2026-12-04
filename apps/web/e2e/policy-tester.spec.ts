@@ -39,6 +39,6 @@ test.describe("policy tester", () => {
 
     // The raw response carries the real JSON-RPC error code.
     await page.getByText("Raw JSON-RPC response").click();
-    await expect(page.getByText(/"-32603"/)).toBeVisible();
+    await expect(page.getByText(/"code":\s*-32603/)).toBeVisible();
   });
 });
