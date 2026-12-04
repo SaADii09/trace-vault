@@ -24,8 +24,13 @@ export default function PolicyTesterPage() {
           sample text (POST /v1/policies/test).
         </p>
       </header>
-      <PolicyEditor policy={null} />
-      <RuleTestResult results={[]} />
+      <PolicyEditor
+        policies={null}
+        policiesError={null}
+        pending={false}
+        onRun={() => {}}
+      />
+      <RuleTestResult response={null} error={null} pending={false} />
       <Card>
         <CardHeader>
           <CardTitle>Planned in Step 6</CardTitle>

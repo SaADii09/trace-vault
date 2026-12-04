@@ -7,12 +7,11 @@
  * Base URLs come from NEXT_PUBLIC_* environment variables (see .env.example).
  */
 import type {
+  McpInterceptResponse,
   PolicyIntrospection,
-  PolicyTestRequest,
   ReplayDiffResult,
   ReplayRunRequest,
   ReplayRunResult,
-  RuleTestResult,
   ServiceHealth,
   Trace,
   TracesListResponse,
@@ -109,13 +108,37 @@ export async function fetchPolicies(): Promise<PolicyIntrospection> {
   return requestJson<PolicyIntrospection>(PROXY_BASE_URL, "/v1/policies");
 }
 
-export async function testPolicyRule(
-  payload: PolicyTestRequest,
-): Promise<RuleTestResult> {
-  return requestJson<RuleTestResult>(PROXY_BASE_URL, "/v1/policies/test", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+/** Test a tool call against the live policy engine.
+ *
+ * Real contract (services/proxy-rs/src/mcp.rs + lib.rs): POST
+ * /v1/mcp/intercept with a JSON-RPC request. The response is either a
+ * JSON-RPC result (`policy_decision: "allow"` with reasons, or
+ * `passed_through: true` for non-tool methods) or a JSON-RPC error
+ * (code -32603, `data.reasons`) when policy blocks the call. The proxy
+ * stamps a `trace_id` into the payload either way.
+ *
+ * Replaces the earlier `testPolicyRule` helper, which targeted a
+ * `/v1/policies/test` endpoint that does not exist on the proxy. */
+export async function postMcpIntercept(
+  request: { method: string; params?: unknown },
+  tenant?: string,
+): Promise<McpInterceptResponse> {
+  return requestJson<McpInterceptResponse>(
+    PROXY_BASE_URL,
+    "/v1/mcp/intercept",
+    {
+      method: "POST",
+      headers: {
+        ...(tenant ? { "x-tracevault-tenant": tenant } : {}),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: `web-${Date.now()}`,
+        method: request.method,
+        ...(request.params === undefined ? {} : { params: request.params }),
+      }),
+    },
+  );
 }
 
 // ---------------------------------------------------------------------------

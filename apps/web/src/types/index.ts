@@ -178,6 +178,49 @@ export interface PolicyIntrospection {
 }
 
 // ---------------------------------------------------------------------------
+// MCP intercept (policy tester) — real contract of POST /v1/mcp/intercept
+// (services/proxy-rs/src/mcp.rs). A JSON-RPC 2.0 response where exactly one
+// of result/error is set: allowed tool calls answer
+// result {policy_decision: "allow", reasons}, blocked calls answer a
+// JSON-RPC error (-32603) with data {reasons}; non-tool methods pass through
+// as result {passed_through: true}. The proxy stamps a trace_id into the
+// result (or error.data) for correlation with GET /v1/traces.
+// ---------------------------------------------------------------------------
+
+/** JSON-RPC request payload sent to the proxy. */
+export interface McpInterceptRequest {
+  jsonrpc: "2.0";
+  id: string | number;
+  method: string;
+  params?: unknown;
+}
+
+/** Structured JSON-RPC error object; `data` carries the policy reasons. */
+export interface JsonRpcErrorPayload {
+  code: number;
+  message: string;
+  data?: {
+    reasons?: string[];
+    trace_id?: string;
+    [key: string]: unknown;
+  };
+}
+
+/** JSON-RPC response payload; `result` carries the policy decision. */
+export interface McpInterceptResponse {
+  jsonrpc?: "2.0";
+  id?: string | number;
+  result?: {
+    policy_decision?: string;
+    reasons?: string[];
+    passed_through?: boolean;
+    trace_id?: string;
+    [key: string]: unknown;
+  } | null;
+  error?: JsonRpcErrorPayload | null;
+}
+
+// ---------------------------------------------------------------------------
 // Benchmarks (Rust vs Python proxy overhead)
 // ---------------------------------------------------------------------------
 
