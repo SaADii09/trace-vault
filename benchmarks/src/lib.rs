@@ -848,7 +848,7 @@ mod tests {
         assert!((median.p50_us - 30.0).abs() < 1e-9, "run 3 is the median");
         assert!((median.rss_idle_mb - 3.0).abs() < 1e-9);
         assert!((median.rss_loaded_mb - 6.0).abs() < 1e-9);
-        assert_eq!(median.samples, 3);
+        assert_eq!(median.samples, 1); // median of five single-sample runs: each run has 1 latency sample
         assert!(RunMedian::from_runs(&[]).is_none(), "no runs means no median");
     }
 
