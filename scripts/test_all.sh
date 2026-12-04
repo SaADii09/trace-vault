@@ -8,6 +8,8 @@
 #   [rust_fmt]       services/proxy-rs  : cargo fmt --check
 #   [rust_clippy]    services/proxy-rs  : cargo clippy -- -D warnings
 #   [rust_test]      services/proxy-rs  : cargo test
+#   [benchmarks_test] repo root         : cargo test --manifest-path
+#                                         benchmarks/Cargo.toml (separate crate)
 #   [python_pytest]  services/replay-py : python -m pytest
 #   [web_lint]       apps/web           : npm run lint
 #   [web_typecheck]  apps/web           : npm run typecheck
@@ -97,6 +99,7 @@ case "${1:-}" in
     log "  [rust_fmt]       (cd services/proxy-rs && cargo fmt --check)"
     log "  [rust_clippy]    (cd services/proxy-rs && cargo clippy -- -D warnings)"
     log "  [rust_test]      (cd services/proxy-rs && cargo test)"
+    log "  [benchmarks_test] (cargo test --manifest-path benchmarks/Cargo.toml)"
     log "  [python_pytest]  (cd services/replay-py && python -m pytest)"
     log "  [web_lint]       (cd apps/web && npm run lint)"
     log "  [web_typecheck]  (cd apps/web && npm run typecheck)"
@@ -115,6 +118,7 @@ esac
 run_gate "rust_fmt"      "services/proxy-rs"  cargo fmt --check
 run_gate "rust_clippy"   "services/proxy-rs"  cargo clippy -- -D warnings
 run_gate "rust_test"     "services/proxy-rs"  cargo test
+run_gate "benchmarks_test" "." cargo test --manifest-path benchmarks/Cargo.toml
 run_gate "python_pytest" "services/replay-py" python -m pytest
 run_gate "web_lint"      "apps/web"           npm run lint
 run_gate "web_typecheck" "apps/web"           npm run typecheck
