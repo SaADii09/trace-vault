@@ -1,0 +1,1234 @@
+{
+  "benchmark_config": {
+    "concurrency": "closed-loop pacing at qps; in-flight bounded by a semaphore of qps permits",
+    "duration_seconds": 30,
+    "payload_chars": 1000,
+    "payload_model": "mock",
+    "qps_levels": [
+      10,
+      50,
+      100,
+      200,
+      500
+    ],
+    "rss_sample_interval_ms": 500,
+    "runs_per_config": 5,
+    "warmup_seconds": 10
+  },
+  "hardware": {
+    "cpu_cores_logical": 8,
+    "cpu_model": "Intel(R) Core(TM) i7-7820HQ CPU @ 2.90GHz",
+    "os": "Windows 11 Pro (kernel 22631)",
+    "python_version": "Python 3.13.1",
+    "rust_version": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "total_ram_gb": 15.85
+  },
+  "notes": {
+    "general": [
+      "Baseline (direct-to-mock) calls MockOpenAIUpstream::respond() in-process with no HTTP hop; proxy overhead = proxy path - baseline for the same QPS level and includes connect, serde and all proxy policy work.",
+      "Payload: {model, messages:[{role:user, content:'x'.repeat(payload_chars)}]} (~250 prompt tokens at the default 1000 chars).",
+      "Payload model defaults to 'mock': both proxies hardcode a 1,000,000 micro-cent per-tenant budget with no env override, and gpt-4o pricing (250,000 prompt + 1,000,000 completion micro-cents per 1k tokens) exhausts it after 3 requests. 'mock' prices at 1 micro-cent per 1k tokens -> 0 micro-cents per request after integer division, so a 30s window at 500 qps never trips the budget. Both proxies share the integer pricing table, so the comparison is unaffected. Re-run with --payload-model gpt-4o only for a smoke test: expect 429s after ~3 requests.",
+      "Logging normalized for a fair comparison: the Rust child runs with RUST_LOG=warn and the Python child with uvicorn --log-level warning --no-access-log, so default per-request log I/O (5 tracing lines per request vs one access log line) does not skew either proxy.",
+      "Trace store is in-memory: DATABASE_URL and the Upstash variables are removed from the child environments so persistence I/O adds no noise (plan section 2: persistence is out of scope).",
+      "Warmup traffic is paced at the same QPS as the measured window and discarded; the measured window then runs for duration_seconds.",
+      "RSS is the per-PID resident set (working set on Windows) sampled every rss_sample_interval_ms; idle = one sample taken after warmup and before the load window; loaded = median of the in-window samples.",
+      "Headline numbers are the median of runs_per_config independent runs, each with a full proxy process restart; no outlier removal is applied (plan section 1.3).",
+      "Latencies are end-to-end microseconds (connect + send + full response body) for successful 2xx requests only; failures are counted separately and never enter the percentiles.",
+      "results.json is written only by benchmark_runner after a completed run: a failed run exits non-zero and writes nothing."
+    ],
+    "python": [
+      "in-process direct-to-mock baseline; the network stack is bypassed in both paths",
+      "single machine, no CPU pinning; medians across runs absorb outliers"
+    ],
+    "rust": [
+      "in-process direct-to-mock baseline; the network stack is bypassed in both paths",
+      "single machine, no CPU pinning; medians across runs absorb outliers"
+    ]
+  },
+  "proxies": {
+    "python": {
+      "build_profile": "release",
+      "driver": "benchmark_runner",
+      "name": "trace-vault-proxy-python",
+      "status": "measured"
+    },
+    "rust": {
+      "build_profile": "release",
+      "driver": "benchmark_runner",
+      "name": "trace-vault-proxy-rust",
+      "status": "measured"
+    }
+  },
+  "results": {
+    "python": {
+      "baseline_direct_mock_us": {
+        "failed_requests": 0,
+        "max_us": 140.0,
+        "mean_us": 18.9802,
+        "min_us": 13.0,
+        "percentiles": {
+          "p50_us": 15.0,
+          "p95_us": 35.0,
+          "p99_us": 50.0
+        },
+        "samples": 5000,
+        "stddev_us": 8.308080883092021
+      },
+      "by_qps": {
+        "10": {
+          "median": {
+            "p50_us": 2264.5,
+            "p95_us": 3758.0500000000025,
+            "p99_us": 4490.049999999998,
+            "rss_idle_mb": 58.068359375,
+            "rss_loaded_mb": 58.00390625,
+            "samples": 300
+          },
+          "overhead_us": {
+            "p50_us": 2249.5,
+            "p95_us": 3723.0500000000025,
+            "p99_us": 4440.049999999998
+          },
+          "qps": 10,
+          "runs": [
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 16902.0,
+                "mean_us": 2558.596666666667,
+                "min_us": 1519.0,
+                "percentiles": {
+                  "p50_us": 2395.5,
+                  "p95_us": 3758.0500000000025,
+                  "p99_us": 4548.429999999997
+                },
+                "samples": 300,
+                "stddev_us": 987.8249679585053
+              },
+              "rss_idle_mb": 57.7890625,
+              "rss_loaded_mb": 58.07421875,
+              "rss_samples": 59,
+              "run": 1
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 18643.0,
+                "mean_us": 2547.0866666666666,
+                "min_us": 1669.0,
+                "percentiles": {
+                  "p50_us": 2311.5,
+                  "p95_us": 3886.5500000000015,
+                  "p99_us": 5394.449999999999
+                },
+                "samples": 300,
+                "stddev_us": 1131.3573613830229
+              },
+              "rss_idle_mb": 57.794921875,
+              "rss_loaded_mb": 57.71484375,
+              "rss_samples": 59,
+              "run": 2
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 9135.0,
+                "mean_us": 2473.3566666666666,
+                "min_us": 1683.0,
+                "percentiles": {
+                  "p50_us": 2263.0,
+                  "p95_us": 3815.6000000000013,
+                  "p99_us": 4490.049999999998
+                },
+                "samples": 300,
+                "stddev_us": 681.4639409307647
+              },
+              "rss_idle_mb": 58.068359375,
+              "rss_loaded_mb": 58.00390625,
+              "rss_samples": 59,
+              "run": 3
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 4781.0,
+                "mean_us": 2387.233333333333,
+                "min_us": 1307.0,
+                "percentiles": {
+                  "p50_us": 2235.0,
+                  "p95_us": 3629.9000000000005,
+                  "p99_us": 4249.249999999997
+                },
+                "samples": 300,
+                "stddev_us": 509.87488552476174
+              },
+              "rss_idle_mb": 58.318359375,
+              "rss_loaded_mb": 58.35546875,
+              "rss_samples": 59,
+              "run": 4
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 4763.0,
+                "mean_us": 2413.5133333333333,
+                "min_us": 1861.0,
+                "percentiles": {
+                  "p50_us": 2264.5,
+                  "p95_us": 3512.7000000000003,
+                  "p99_us": 4301.149999999999
+                },
+                "samples": 300,
+                "stddev_us": 492.2328275205636
+              },
+              "rss_idle_mb": 58.2421875,
+              "rss_loaded_mb": 57.97265625,
+              "rss_samples": 59,
+              "run": 5
+            }
+          ]
+        },
+        "100": {
+          "median": {
+            "p50_us": 2294.0,
+            "p95_us": 3814.199999999997,
+            "p99_us": 4629.4,
+            "rss_idle_mb": 59.005859375,
+            "rss_loaded_mb": 62.58984375,
+            "samples": 2333
+          },
+          "overhead_us": {
+            "p50_us": 2279.0,
+            "p95_us": 3779.199999999997,
+            "p99_us": 4579.4
+          },
+          "qps": 100,
+          "runs": [
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 17550.0,
+                "mean_us": 2502.7119448037947,
+                "min_us": 1101.0,
+                "percentiles": {
+                  "p50_us": 2294.0,
+                  "p95_us": 3814.199999999997,
+                  "p99_us": 4569.580000000004
+                },
+                "samples": 2319,
+                "stddev_us": 775.0976428854135
+              },
+              "rss_idle_mb": 59.005859375,
+              "rss_loaded_mb": 62.796875,
+              "rss_samples": 59,
+              "run": 1
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 16415.0,
+                "mean_us": 2443.6506643806256,
+                "min_us": 1044.0,
+                "percentiles": {
+                  "p50_us": 2250.0,
+                  "p95_us": 3749.8000000000006,
+                  "p99_us": 4539.3999999999905
+                },
+                "samples": 2333,
+                "stddev_us": 635.0744208802245
+              },
+              "rss_idle_mb": 59.330078125,
+              "rss_loaded_mb": 62.4609375,
+              "rss_samples": 59,
+              "run": 2
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 15960.0,
+                "mean_us": 2474.977262977263,
+                "min_us": 1082.0,
+                "percentiles": {
+                  "p50_us": 2276.0,
+                  "p95_us": 3761.5,
+                  "p99_us": 4629.4
+                },
+                "samples": 2331,
+                "stddev_us": 731.7884938562698
+              },
+              "rss_idle_mb": 58.220703125,
+              "rss_loaded_mb": 62.58984375,
+              "rss_samples": 59,
+              "run": 3
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 21757.0,
+                "mean_us": 2867.062962962963,
+                "min_us": 1036.0,
+                "percentiles": {
+                  "p50_us": 2417.0,
+                  "p95_us": 4630.799999999996,
+                  "p99_us": 6557.290000000004
+                },
+                "samples": 2430,
+                "stddev_us": 1213.936390182843
+              },
+              "rss_idle_mb": 59.76953125,
+              "rss_loaded_mb": 62.73046875,
+              "rss_samples": 59,
+              "run": 4
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 19911.0,
+                "mean_us": 2896.522483940043,
+                "min_us": 1088.0,
+                "percentiles": {
+                  "p50_us": 2514.0,
+                  "p95_us": 4595.0999999999985,
+                  "p99_us": 6191.939999999999
+                },
+                "samples": 2335,
+                "stddev_us": 1079.7591845424054
+              },
+              "rss_idle_mb": 58.712890625,
+              "rss_loaded_mb": 62.421875,
+              "rss_samples": 59,
+              "run": 5
+            }
+          ]
+        },
+        "200": {
+          "median": {
+            "p50_us": 2492.0,
+            "p95_us": 7893.25,
+            "p99_us": 15730.919999999998,
+            "rss_idle_mb": 60.267578125,
+            "rss_loaded_mb": 64.689453125,
+            "samples": 3116
+          },
+          "overhead_us": {
+            "p50_us": 2477.0,
+            "p95_us": 7858.25,
+            "p99_us": 15680.919999999998
+          },
+          "qps": 200,
+          "runs": [
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 28838.0,
+                "mean_us": 3314.0737951807228,
+                "min_us": 1109.0,
+                "percentiles": {
+                  "p50_us": 2872.5,
+                  "p95_us": 5309.249999999998,
+                  "p99_us": 8599.05
+                },
+                "samples": 3320,
+                "stddev_us": 1696.8361814810492
+              },
+              "rss_idle_mb": 61.451171875,
+              "rss_loaded_mb": 64.689453125,
+              "rss_samples": 58,
+              "run": 1
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 4385365.0,
+                "mean_us": 899240.1112436624,
+                "min_us": 1058.0,
+                "percentiles": {
+                  "p50_us": 663551.0,
+                  "p95_us": 3381008.1999999858,
+                  "p99_us": 4279828.88
+                },
+                "samples": 3353,
+                "stddev_us": 1034796.4532952314
+              },
+              "rss_idle_mb": 60.693359375,
+              "rss_loaded_mb": 64.6953125,
+              "rss_samples": 56,
+              "run": 2
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 61550.0,
+                "mean_us": 3510.0828046744573,
+                "min_us": 1310.0,
+                "percentiles": {
+                  "p50_us": 2492.0,
+                  "p95_us": 8231.799999999996,
+                  "p99_us": 15730.919999999998
+                },
+                "samples": 2995,
+                "stddev_us": 3148.8614287788046
+              },
+              "rss_idle_mb": 60.1640625,
+              "rss_loaded_mb": 65.609375,
+              "rss_samples": 58,
+              "run": 3
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 33194.0,
+                "mean_us": 3378.2284980744544,
+                "min_us": 1323.0,
+                "percentiles": {
+                  "p50_us": 2421.0,
+                  "p95_us": 7893.25,
+                  "p99_us": 16049.449999999986
+                },
+                "samples": 3116,
+                "stddev_us": 2643.685804569607
+              },
+              "rss_idle_mb": 59.34765625,
+              "rss_loaded_mb": 64.66796875,
+              "rss_samples": 59,
+              "run": 4
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 29856.0,
+                "mean_us": 3150.8232389730088,
+                "min_us": 1265.0,
+                "percentiles": {
+                  "p50_us": 2398.5,
+                  "p95_us": 6544.400000000003,
+                  "p99_us": 13188.110000000022
+                },
+                "samples": 3038,
+                "stddev_us": 2137.637304190246
+              },
+              "rss_idle_mb": 60.267578125,
+              "rss_loaded_mb": 63.81640625,
+              "rss_samples": 59,
+              "run": 5
+            }
+          ]
+        },
+        "50": {
+          "median": {
+            "p50_us": 2271.0,
+            "p95_us": 3739.3999999999996,
+            "p99_us": 4470.939999999999,
+            "rss_idle_mb": 58.666015625,
+            "rss_loaded_mb": 60.7734375,
+            "samples": 1499
+          },
+          "overhead_us": {
+            "p50_us": 2256.0,
+            "p95_us": 3704.3999999999996,
+            "p99_us": 4420.939999999999
+          },
+          "qps": 50,
+          "runs": [
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 16594.0,
+                "mean_us": 2381.5533333333333,
+                "min_us": 1394.0,
+                "percentiles": {
+                  "p50_us": 2245.5,
+                  "p95_us": 3446.2,
+                  "p99_us": 4373.03
+                },
+                "samples": 1500,
+                "stddev_us": 599.2041503713257
+              },
+              "rss_idle_mb": 59.341796875,
+              "rss_loaded_mb": 60.4453125,
+              "rss_samples": 59,
+              "run": 1
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 8542.0,
+                "mean_us": 2461.5986666666668,
+                "min_us": 1401.0,
+                "percentiles": {
+                  "p50_us": 2289.5,
+                  "p95_us": 3778.3499999999995,
+                  "p99_us": 4305.28
+                },
+                "samples": 1500,
+                "stddev_us": 544.8486116328297
+              },
+              "rss_idle_mb": 59.52734375,
+              "rss_loaded_mb": 60.80859375,
+              "rss_samples": 59,
+              "run": 2
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 18539.0,
+                "mean_us": 2450.1787858572384,
+                "min_us": 1578.0,
+                "percentiles": {
+                  "p50_us": 2277.0,
+                  "p95_us": 3682.0,
+                  "p99_us": 4470.939999999999
+                },
+                "samples": 1499,
+                "stddev_us": 745.9623493233414
+              },
+              "rss_idle_mb": 58.666015625,
+              "rss_loaded_mb": 60.8984375,
+              "rss_samples": 59,
+              "run": 3
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 6272.0,
+                "mean_us": 2412.6864576384255,
+                "min_us": 1409.0,
+                "percentiles": {
+                  "p50_us": 2251.0,
+                  "p95_us": 3739.3999999999996,
+                  "p99_us": 4583.0
+                },
+                "samples": 1499,
+                "stddev_us": 539.6544879837411
+              },
+              "rss_idle_mb": 58.126953125,
+              "rss_loaded_mb": 60.421875,
+              "rss_samples": 59,
+              "run": 4
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 17260.0,
+                "mean_us": 2499.830882352941,
+                "min_us": 1445.0,
+                "percentiles": {
+                  "p50_us": 2271.0,
+                  "p95_us": 3927.5,
+                  "p99_us": 4668.449999999998
+                },
+                "samples": 1496,
+                "stddev_us": 812.7195845660357
+              },
+              "rss_idle_mb": 58.369140625,
+              "rss_loaded_mb": 60.7734375,
+              "rss_samples": 59,
+              "run": 5
+            }
+          ]
+        },
+        "500": {
+          "median": {
+            "p50_us": 3744.5,
+            "p95_us": 32474.299999999992,
+            "p99_us": 83603.91999999955,
+            "rss_idle_mb": 68.1484375,
+            "rss_loaded_mb": 81.96484375,
+            "samples": 11772
+          },
+          "overhead_us": {
+            "p50_us": 3729.5,
+            "p95_us": 32439.299999999992,
+            "p99_us": 83553.91999999955
+          },
+          "qps": 500,
+          "runs": [
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 465825.0,
+                "mean_us": 49047.55270057682,
+                "min_us": 1110.0,
+                "percentiles": {
+                  "p50_us": 12403.5,
+                  "p95_us": 230457.79999999996,
+                  "p99_us": 443110.2
+                },
+                "samples": 11442,
+                "stddev_us": 91469.69698060978
+              },
+              "rss_idle_mb": 71.30078125,
+              "rss_loaded_mb": 81.74609375,
+              "rss_samples": 58,
+              "run": 1
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 218635.0,
+                "mean_us": 14903.633707101597,
+                "min_us": 1099.0,
+                "percentiles": {
+                  "p50_us": 3744.5,
+                  "p95_us": 85241.84999999961,
+                  "p99_us": 161682.64999999973
+                },
+                "samples": 11772,
+                "stddev_us": 31882.65701263356
+              },
+              "rss_idle_mb": 66.833984375,
+              "rss_loaded_mb": 82.6484375,
+              "rss_samples": 58,
+              "run": 2
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 144503.0,
+                "mean_us": 9373.79194573972,
+                "min_us": 1066.0,
+                "percentiles": {
+                  "p50_us": 3811.0,
+                  "p95_us": 32474.299999999992,
+                  "p99_us": 83603.91999999955
+                },
+                "samples": 11795,
+                "stddev_us": 15387.523928871351
+              },
+              "rss_idle_mb": 66.84765625,
+              "rss_loaded_mb": 80.65625,
+              "rss_samples": 58,
+              "run": 3
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 111579.0,
+                "mean_us": 6837.189050470488,
+                "min_us": 1095.0,
+                "percentiles": {
+                  "p50_us": 3297.0,
+                  "p95_us": 24823.59999999999,
+                  "p99_us": 54358.35000000005
+                },
+                "samples": 11690,
+                "stddev_us": 10273.725308023464
+              },
+              "rss_idle_mb": 68.1484375,
+              "rss_loaded_mb": 81.96484375,
+              "rss_samples": 58,
+              "run": 4
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 83051.0,
+                "mean_us": 5756.667863404859,
+                "min_us": 1098.0,
+                "percentiles": {
+                  "p50_us": 3373.0,
+                  "p95_us": 20801.199999999997,
+                  "p99_us": 34922.52
+                },
+                "samples": 11977,
+                "stddev_us": 6796.047370614431
+              },
+              "rss_idle_mb": 68.373046875,
+              "rss_loaded_mb": 82.5625,
+              "rss_samples": 59,
+              "run": 5
+            }
+          ]
+        }
+      },
+      "proxy": "python",
+      "status": "measured"
+    },
+    "rust": {
+      "baseline_direct_mock_us": {
+        "failed_requests": 0,
+        "max_us": 137.0,
+        "mean_us": 16.2142,
+        "min_us": 12.0,
+        "percentiles": {
+          "p50_us": 14.0,
+          "p95_us": 29.0,
+          "p99_us": 44.01000000000022
+        },
+        "samples": 5000,
+        "stddev_us": 6.840578802996158
+      },
+      "by_qps": {
+        "10": {
+          "median": {
+            "p50_us": 526.5,
+            "p95_us": 678.2,
+            "p99_us": 758.0699999999999,
+            "rss_idle_mb": 12.650390625,
+            "rss_loaded_mb": 12.71484375,
+            "samples": 300
+          },
+          "overhead_us": {
+            "p50_us": 512.5,
+            "p95_us": 649.2,
+            "p99_us": 714.0599999999997
+          },
+          "qps": 10,
+          "runs": [
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 795.0,
+                "mean_us": 507.5466666666667,
+                "min_us": 370.0,
+                "percentiles": {
+                  "p50_us": 486.5,
+                  "p95_us": 678.2,
+                  "p99_us": 758.0699999999999
+                },
+                "samples": 300,
+                "stddev_us": 84.4477421578313
+              },
+              "rss_idle_mb": 12.494140625,
+              "rss_loaded_mb": 12.7109375,
+              "rss_samples": 59,
+              "run": 1
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 871.0,
+                "mean_us": 482.67,
+                "min_us": 388.0,
+                "percentiles": {
+                  "p50_us": 478.5,
+                  "p95_us": 566.25,
+                  "p99_us": 624.04
+                },
+                "samples": 300,
+                "stddev_us": 48.54428665318574
+              },
+              "rss_idle_mb": 12.818359375,
+              "rss_loaded_mb": 12.9140625,
+              "rss_samples": 59,
+              "run": 2
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 860.0,
+                "mean_us": 554.85,
+                "min_us": 391.0,
+                "percentiles": {
+                  "p50_us": 529.0,
+                  "p95_us": 737.3500000000001,
+                  "p99_us": 826.1499999999999
+                },
+                "samples": 300,
+                "stddev_us": 96.96597771039768
+              },
+              "rss_idle_mb": 12.650390625,
+              "rss_loaded_mb": 12.71484375,
+              "rss_samples": 59,
+              "run": 3
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 818.0,
+                "mean_us": 549.8833333333333,
+                "min_us": 379.0,
+                "percentiles": {
+                  "p50_us": 526.5,
+                  "p95_us": 705.4000000000001,
+                  "p99_us": 768.04
+                },
+                "samples": 300,
+                "stddev_us": 92.69118830228084
+              },
+              "rss_idle_mb": 12.5078125,
+              "rss_loaded_mb": 12.6015625,
+              "rss_samples": 59,
+              "run": 4
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 785.0,
+                "mean_us": 563.6433333333333,
+                "min_us": 419.0,
+                "percentiles": {
+                  "p50_us": 561.0,
+                  "p95_us": 658.2,
+                  "p99_us": 721.0999999999999
+                },
+                "samples": 300,
+                "stddev_us": 55.98115268155485
+              },
+              "rss_idle_mb": 12.712890625,
+              "rss_loaded_mb": 12.734375,
+              "rss_samples": 59,
+              "run": 5
+            }
+          ]
+        },
+        "100": {
+          "median": {
+            "p50_us": 502.0,
+            "p95_us": 618.1999999999998,
+            "p99_us": 677.6399999999999,
+            "rss_idle_mb": 12.935546875,
+            "rss_loaded_mb": 13.3671875,
+            "samples": 1955
+          },
+          "overhead_us": {
+            "p50_us": 488.0,
+            "p95_us": 589.1999999999998,
+            "p99_us": 633.6299999999997
+          },
+          "qps": 100,
+          "runs": [
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 792.0,
+                "mean_us": 507.2989847715736,
+                "min_us": 297.0,
+                "percentiles": {
+                  "p50_us": 502.0,
+                  "p95_us": 621.55,
+                  "p99_us": 681.31
+                },
+                "samples": 1970,
+                "stddev_us": 65.15145532487368
+              },
+              "rss_idle_mb": 12.826171875,
+              "rss_loaded_mb": 13.23046875,
+              "rss_samples": 59,
+              "run": 1
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 1061.0,
+                "mean_us": 503.46205472379967,
+                "min_us": 334.0,
+                "percentiles": {
+                  "p50_us": 497.0,
+                  "p95_us": 618.1999999999998,
+                  "p99_us": 677.6399999999999
+                },
+                "samples": 1937,
+                "stddev_us": 64.55235420304587
+              },
+              "rss_idle_mb": 12.94921875,
+              "rss_loaded_mb": 13.48828125,
+              "rss_samples": 59,
+              "run": 2
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 759.0,
+                "mean_us": 503.7486090035407,
+                "min_us": 310.0,
+                "percentiles": {
+                  "p50_us": 500.0,
+                  "p95_us": 615.0,
+                  "p99_us": 673.24
+                },
+                "samples": 1977,
+                "stddev_us": 63.744733320784775
+              },
+              "rss_idle_mb": 13.044921875,
+              "rss_loaded_mb": 13.50390625,
+              "rss_samples": 59,
+              "run": 3
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 805.0,
+                "mean_us": 506.01943734015344,
+                "min_us": 319.0,
+                "percentiles": {
+                  "p50_us": 502.0,
+                  "p95_us": 612.0,
+                  "p99_us": 669.3800000000001
+                },
+                "samples": 1955,
+                "stddev_us": 61.67901922429652
+              },
+              "rss_idle_mb": 12.833984375,
+              "rss_loaded_mb": 13.26171875,
+              "rss_samples": 59,
+              "run": 4
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 1814.0,
+                "mean_us": 522.0076923076923,
+                "min_us": 294.0,
+                "percentiles": {
+                  "p50_us": 512.0,
+                  "p95_us": 656.55,
+                  "p99_us": 725.02
+                },
+                "samples": 1950,
+                "stddev_us": 79.64902782291887
+              },
+              "rss_idle_mb": 12.935546875,
+              "rss_loaded_mb": 13.3671875,
+              "rss_samples": 59,
+              "run": 5
+            }
+          ]
+        },
+        "200": {
+          "median": {
+            "p50_us": 507.0,
+            "p95_us": 624.0,
+            "p99_us": 693.1800000000001,
+            "rss_idle_mb": 12.91796875,
+            "rss_loaded_mb": 13.3984375,
+            "samples": 2000
+          },
+          "overhead_us": {
+            "p50_us": 493.0,
+            "p95_us": 595.0,
+            "p99_us": 649.1699999999998
+          },
+          "qps": 200,
+          "runs": [
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 3622.0,
+                "mean_us": 521.9028741328048,
+                "min_us": 242.0,
+                "percentiles": {
+                  "p50_us": 512.0,
+                  "p95_us": 653.1499999999999,
+                  "p99_us": 708.0
+                },
+                "samples": 2018,
+                "stddev_us": 103.90705174836638
+              },
+              "rss_idle_mb": 12.91796875,
+              "rss_loaded_mb": 13.3984375,
+              "rss_samples": 59,
+              "run": 1
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 892.0,
+                "mean_us": 519.4095139607032,
+                "min_us": 324.0,
+                "percentiles": {
+                  "p50_us": 507.0,
+                  "p95_us": 665.0,
+                  "p99_us": 729.6700000000001
+                },
+                "samples": 1934,
+                "stddev_us": 76.12138453501743
+              },
+              "rss_idle_mb": 13.005859375,
+              "rss_loaded_mb": 13.3515625,
+              "rss_samples": 59,
+              "run": 2
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 843.0,
+                "mean_us": 490.5105237395986,
+                "min_us": 286.0,
+                "percentiles": {
+                  "p50_us": 487.0,
+                  "p95_us": 611.0,
+                  "p99_us": 671.0
+                },
+                "samples": 2043,
+                "stddev_us": 69.93310041319252
+              },
+              "rss_idle_mb": 12.83984375,
+              "rss_loaded_mb": 13.30859375,
+              "rss_samples": 59,
+              "run": 3
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 1352.0,
+                "mean_us": 500.4367120524458,
+                "min_us": 299.0,
+                "percentiles": {
+                  "p50_us": 495.0,
+                  "p95_us": 618.0,
+                  "p99_us": 693.1800000000001
+                },
+                "samples": 1983,
+                "stddev_us": 70.71952017097975
+              },
+              "rss_idle_mb": 13.087890625,
+              "rss_loaded_mb": 13.48046875,
+              "rss_samples": 59,
+              "run": 4
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 961.0,
+                "mean_us": 517.4425,
+                "min_us": 271.0,
+                "percentiles": {
+                  "p50_us": 516.0,
+                  "p95_us": 624.0,
+                  "p99_us": 674.0
+                },
+                "samples": 2000,
+                "stddev_us": 66.04589838703083
+              },
+              "rss_idle_mb": 12.888671875,
+              "rss_loaded_mb": 13.44921875,
+              "rss_samples": 59,
+              "run": 5
+            }
+          ]
+        },
+        "50": {
+          "median": {
+            "p50_us": 519.5,
+            "p95_us": 643.05,
+            "p99_us": 695.03,
+            "rss_idle_mb": 12.822265625,
+            "rss_loaded_mb": 13.23046875,
+            "samples": 1499
+          },
+          "overhead_us": {
+            "p50_us": 505.5,
+            "p95_us": 614.05,
+            "p99_us": 651.0199999999998
+          },
+          "qps": 50,
+          "runs": [
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 788.0,
+                "mean_us": 500.8432288192128,
+                "min_us": 340.0,
+                "percentiles": {
+                  "p50_us": 493.0,
+                  "p95_us": 614.0999999999999,
+                  "p99_us": 678.0
+                },
+                "samples": 1499,
+                "stddev_us": 61.83518819826365
+              },
+              "rss_idle_mb": 12.98046875,
+              "rss_loaded_mb": 13.328125,
+              "rss_samples": 59,
+              "run": 1
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 795.0,
+                "mean_us": 480.8438959306204,
+                "min_us": 322.0,
+                "percentiles": {
+                  "p50_us": 475.0,
+                  "p95_us": 568.0999999999999,
+                  "p99_us": 653.0
+                },
+                "samples": 1499,
+                "stddev_us": 51.73882086810372
+              },
+              "rss_idle_mb": 12.912109375,
+              "rss_loaded_mb": 13.23046875,
+              "rss_samples": 59,
+              "run": 2
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 1053.0,
+                "mean_us": 535.8006666666666,
+                "min_us": 330.0,
+                "percentiles": {
+                  "p50_us": 519.5,
+                  "p95_us": 695.0,
+                  "p99_us": 749.02
+                },
+                "samples": 1500,
+                "stddev_us": 83.53133304069536
+              },
+              "rss_idle_mb": 12.822265625,
+              "rss_loaded_mb": 13.25390625,
+              "rss_samples": 59,
+              "run": 3
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 872.0,
+                "mean_us": 537.6368491321763,
+                "min_us": 365.0,
+                "percentiles": {
+                  "p50_us": 531.0,
+                  "p95_us": 647.2999999999997,
+                  "p99_us": 695.03
+                },
+                "samples": 1498,
+                "stddev_us": 62.03426443429316
+              },
+              "rss_idle_mb": 12.76171875,
+              "rss_loaded_mb": 13.171875,
+              "rss_samples": 59,
+              "run": 4
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 847.0,
+                "mean_us": 532.286,
+                "min_us": 369.0,
+                "percentiles": {
+                  "p50_us": 526.0,
+                  "p95_us": 643.05,
+                  "p99_us": 698.03
+                },
+                "samples": 1500,
+                "stddev_us": 63.40583730225476
+              },
+              "rss_idle_mb": 12.783203125,
+              "rss_loaded_mb": 13.16015625,
+              "rss_samples": 59,
+              "run": 5
+            }
+          ]
+        },
+        "500": {
+          "median": {
+            "p50_us": 517.0,
+            "p95_us": 634.0,
+            "p99_us": 691.4000000000001,
+            "rss_idle_mb": 13.046875,
+            "rss_loaded_mb": 13.5390625,
+            "samples": 2201
+          },
+          "overhead_us": {
+            "p50_us": 503.0,
+            "p95_us": 605.0,
+            "p99_us": 647.3899999999999
+          },
+          "qps": 500,
+          "runs": [
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 1004.0,
+                "mean_us": 522.6433770014556,
+                "min_us": 276.0,
+                "percentiles": {
+                  "p50_us": 521.0,
+                  "p95_us": 636.0,
+                  "p99_us": 691.4000000000001
+                },
+                "samples": 2061,
+                "stddev_us": 73.03558344631121
+              },
+              "rss_idle_mb": 13.0,
+              "rss_loaded_mb": 13.43359375,
+              "rss_samples": 59,
+              "run": 1
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 1138.0,
+                "mean_us": 507.4475265834489,
+                "min_us": 270.0,
+                "percentiles": {
+                  "p50_us": 508.0,
+                  "p95_us": 618.9000000000001,
+                  "p99_us": 680.0
+                },
+                "samples": 2163,
+                "stddev_us": 72.9988467038755
+              },
+              "rss_idle_mb": 13.046875,
+              "rss_loaded_mb": 13.54296875,
+              "rss_samples": 59,
+              "run": 2
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 2229.0,
+                "mean_us": 515.860517946388,
+                "min_us": 278.0,
+                "percentiles": {
+                  "p50_us": 517.0,
+                  "p95_us": 633.0,
+                  "p99_us": 688.0
+                },
+                "samples": 2201,
+                "stddev_us": 92.05714544628792
+              },
+              "rss_idle_mb": 13.048828125,
+              "rss_loaded_mb": 13.5390625,
+              "rss_samples": 59,
+              "run": 3
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 2251.0,
+                "mean_us": 518.3912280701754,
+                "min_us": 264.0,
+                "percentiles": {
+                  "p50_us": 522.0,
+                  "p95_us": 634.0,
+                  "p99_us": 721.21
+                },
+                "samples": 2280,
+                "stddev_us": 93.24733904430045
+              },
+              "rss_idle_mb": 13.080078125,
+              "rss_loaded_mb": 13.625,
+              "rss_samples": 59,
+              "run": 4
+            },
+            {
+              "latency": {
+                "failed_requests": 0,
+                "max_us": 2254.0,
+                "mean_us": 493.9448818897638,
+                "min_us": 235.0,
+                "percentiles": {
+                  "p50_us": 492.0,
+                  "p95_us": 637.75,
+                  "p99_us": 762.3000000000002
+                },
+                "samples": 2286,
+                "stddev_us": 103.17404337434346
+              },
+              "rss_idle_mb": 12.97265625,
+              "rss_loaded_mb": 13.45703125,
+              "rss_samples": 59,
+              "run": 5
+            }
+          ]
+        }
+      },
+      "proxy": "rust",
+      "status": "measured"
+    }
+  },
+  "schema_version": "1.0.0",
+  "timestamp_utc": "2026-12-04T01:33:32Z"
+}
