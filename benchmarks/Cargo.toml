@@ -15,7 +15,7 @@ path = "src/lib.rs"
 
 [dependencies]
 criterion = { version = "0.5", optional = true }
-reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12", features = ["json", "rustls-tls", "blocking"] }
 tokio = { version = "1.40", features = ["full"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
