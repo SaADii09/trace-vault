@@ -11,7 +11,7 @@
 | 1 | Monorepo Scaffold & Env Templates | `complete` | Six sequential merges, gate re-run on main after each (e3eb6e8, 7b6d4b2, 11cf6c3, ba07d0a, 0745a1f, 40119d2); final `test_all.sh`: ALL 8 GATES PASSED; next 14.2.35 security bump applied |
 | 2 | Rust Policy Firewall & Budget Guards | `complete` | 44 tests PASS (36 unit + 8 integration); fmt/clippy/release gates PASS; commits 2ae7ec4→81ec6d6→ac0923a→133969a→e2ce4cb→73c57e7; coder session died of HTTP 429 mid-run, model-health switch to step-256k (02f3ad2), work re-verified independently |
 | 3 | Axum Proxy, Trace Store & Mock Upstream | `complete` | 68 tests PASS (51 unit + 17 integration) verified by orchestrator; C1-C11 (207925a→1399747); note: sqlite DATABASE_URL needs `?mode=rwc` or it falls back to in-memory — carry into Step 9 manifests |
-| 4 | Rust vs Python Proxy Overhead Benchmark | `in_progress` | proxy-py merged (122 pytest PASS); harness merged (33 tests, clippy -D clean); smoke-verified on real hardware (rust @10QPS: p50 531.5us, RSS 10.76MB, baseline 11us); full matrix running |
+| 4 | Rust vs Python Proxy Overhead Benchmark | `complete` | Full matrix measured + committed 773bfd7 (results.json + REPORT.md): Rust overhead p50 488-512us flat vs Python 2250-3729us (4.4-7.4x); p99 Rust <=758us vs Python up to 83.6ms under load; RSS 13MB vs 58-82MB; harness-load caveat documented |
 | 5 | Python Trajectory Replay & Pytest | `pending` | |
 | 6 | Next.js Flamegraph & Policy UI | `pending` | |
 | 7 | Full Self-Test Suite & Playwright E2E | `pending` | |
