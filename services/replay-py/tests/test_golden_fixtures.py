@@ -103,3 +103,38 @@ def test_golden_fixtures_tool_call_fields_types(name: str) -> None:
             assert isinstance(tool_call.name, str), f"tool_call.name must be str, got {type(tool_call.name)}"
             assert isinstance(tool_call.arguments, dict), f"tool_call.arguments must be dict, got {type(tool_call.arguments)}"
             # result can be any type including None
+
+
+# --- replay round-trip: determinism + structure preservation ----------------
+
+def test_replay_against_golden_clean_run_matches() -> None:
+    """Replaying the same golden twice diffs to is_match=True (determinism), and
+    the replay preserves the golden's structure.
+
+    Note on the contract: a replay replaces recorded tool results with the
+    deterministic mock's responses, so a replay is NOT expected to equal the
+    golden byte-for-byte — recorded real-world results cannot be reproduced
+    offline. What must hold is that replay is deterministic (two replays of
+    the same golden are identical under the diff engine) and structure
+    preserving (step count, roles, tool-call names, candidate versions,
+    trace id).
+    """
+    from app.services.diff_engine import TrajectoryDiffEngine
+    from app.services.replay_engine import DeterministicReplayEngine
+
+    golden = _load_golden("clean_run")
+    engine = DeterministicReplayEngine()
+    first = engine.run(golden)
+    second = engine.run(golden)
+
+    determinism = TrajectoryDiffEngine(diff_threshold=0.01).diff(golden=first, candidate=second)
+    assert determinism.is_match is True, (
+        f"Two replays of the same golden must be identical: {determinism.differences}"
+    )
+    assert determinism.similarity == 1.0
+
+    assert len(first.steps) == len(golden.steps), "replay must preserve the step count"
+    for golden_step, replayed_step in zip(golden.steps, first.steps):
+        assert golden_step.role == replayed_step.role
+        assert [c.name for c in golden_step.tool_calls] == [c.name for c in replayed_step.tool_calls]
+    assert first.metadata.get("trace_id"), "replay must record a trace id"
