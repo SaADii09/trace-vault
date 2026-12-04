@@ -1,0 +1,81 @@
+# TraceVault — Render blueprint (free-first deploy).
+#
+# Covers BOTH backend services as Render free-tier web services:
+#   - services/proxy-rs  (Rust axum policy proxy)
+#   - services/replay-py (Python FastAPI trajectory replay)
+#
+# Source: https://github.com/SaADii09/trace-vault  (branch main)
+#
+# Render free-tier notes (confirm at deploy time):
+#   - Free web services spin down after ~15 min of inactivity (cold start on
+#     first request). The web app's ColdStartBanner exists precisely for this.
+#   - Free tier: ~750 hours/month per service, shared across the account.
+#   - No persistent disk on free web services: DATABASE_URL SQLite persistence
+#     is NOT durable across restarts — omit DATABASE_URL for in-memory traces,
+#     or accept that the file is reset on spin-down/restart.
+#   - Render injects a runtime `PORT` env var for each service.
+#
+# IMPORTANT PORT / ENV MAPPING (verified in source):
+#   - proxy-rs reads `PROXY_PORT` (default 8080), NOT `PORT`
+#     (services/proxy-rs/src/main.rs:24). Its Dockerfile CMD copies `PORT` into
+#     `PROXY_PORT` at runtime, so Render's injected PORT is honoured automatically.
+#   - replay-py listens on $PORT via uvicorn CMD; default REPLAY_PORT=8000
+#     (services/replay-py/app/config.py:27).
+#   - `CHRONOS_MOCK_UPSTREAM=true` (proxy, default true) => no OPENAI_API_KEY
+#     needed on the free tier (deterministic mock upstream).
+#   - `DATABASE_URL` is optional: omit => in-memory trace store; set to a
+#     SQLite DSN WITH `?mode=rwc` for file persistence
+#     (lib.rs footgun: `sqlite:tracevault.db` without `?mode=rwc` silently
+#     falls back to in-memory — see PROGRESS Step 3 notes). NO secrets are
+#     defined here; DATABASE_URL must be added manually in the Render dashboard
+#     if persistent traces are desired.
+#
+# Apply:  vercel blueprint apply  (or via Render dashboard "Blueprint")
+#         render blueprint deploy  (Render CLI)
+
+render:
+  version: "1"
+  repo: https://github.com/SaADii09/trace-vault
+  branch: main
+  services:
+    # ------------------------------------------------------------------
+    # trace-vault-proxy  (Rust, free tier)
+    # ------------------------------------------------------------------
+    - type: web
+      name: trace-vault-proxy
+      runtime: docker
+      plan: free
+      region: ohio
+      dockerfilePath: services/proxy-rs/Dockerfile
+      dockerContext: .
+      healthCheckPath: /health
+      env:
+        - key: CHRONOS_MOCK_UPSTREAM
+          value: "true"
+        - key: RUST_LOG
+          value: info
+        # DATABASE_URL intentionally NOT set: in-memory trace store by default.
+        # Add manually in Render dashboard with `?mode=rwc` if SQLite persistence
+        # is desired (non-durable on free tier). Example:
+        #   DATABASE_URL=sqlite:tracevault.db?mode=rwc
+
+    # ------------------------------------------------------------------
+    # trace-vault-replay  (Python FastAPI, free tier)
+    # ------------------------------------------------------------------
+    - type: web
+      name: trace-vault-replay
+      runtime: docker
+      plan: free
+      region: ohio
+      dockerfilePath: services/replay-py/Dockerfile
+      dockerContext: .
+      healthCheckPath: /health
+      env:
+        - key: PYTHONUNBUFFERED
+          value: "1"
+        - key: REPLAY_LOG_LEVEL
+          value: INFO
+        - key: REPLAY_GOLDEN_TRAJECTORIES_DIR
+          value: golden/trajectories
+        - key: REPLAY_DIFF_THRESHOLD
+          value: "0.01"
