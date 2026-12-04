@@ -1,0 +1,61 @@
+{
+  "id": "clean-run-001",
+  "task": "summarize document",
+  "model": "gpt-4o-mini",
+  "prompt_version": "v1.0.0",
+  "policy_version": "v1.0.0",
+  "steps": [
+    {
+      "index": 0,
+      "role": "system",
+      "content": "You are a helpful assistant.",
+      "tool_calls": []
+    },
+    {
+      "index": 1,
+      "role": "user",
+      "content": "Summarize the following text: The quick brown fox jumps over the lazy dog.",
+      "tool_calls": []
+    },
+    {
+      "index": 2,
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call-001",
+          "name": "search",
+          "arguments": {"query": "fox habitat"},
+          "result": {"findings": ["foxes live in forests"]}
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call-002",
+          "name": "fetch",
+          "arguments": {"source": "search_result"},
+          "result": {"content": "Foxes are canids found worldwide."}
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "role": "assistant",
+      "content": "A summary of the text: A quick brown fox jumps over a lazy dog. The end.",
+      "tool_calls": []
+    }
+  ],
+  "metadata": {
+    "tenant": "trace-vault",
+    "seed": 42,
+    "total_cost_microcents": 1250,
+    "budget_remaining_microcents": 8750,
+    "policy_version": "v1.0.0",
+    "captured_at": "2026-01-15T10:30:00Z"
+  }
+}

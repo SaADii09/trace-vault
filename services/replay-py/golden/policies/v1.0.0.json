@@ -1,0 +1,116 @@
+{
+  "version": "v1.0.0",
+  "description": "Compiled denylist ruleset (shell 5 + SQL 4 + tool-call 4) for deterministic policy evaluation.",
+  "rules": {
+    "shell": [
+      {
+        "id": "shell-rm-rf",
+        "description": "Recursive force delete",
+        "pattern": "rm\\s+(-[a-zA-Z]*[rf][a-zA-Z]*\\s+)+\\S+"
+      },
+      {
+        "id": "shell-curl-pipe-sh",
+        "description": "Remote script piped into a shell",
+        "pattern": "curl\\s+\\S+\\s*\\|\\s*(ba|z)?sh"
+      },
+      {
+        "id": "shell-mkfs",
+        "description": "Filesystem format",
+        "pattern": "\\bmkfs(\\.[a-z0-9]+)?\\b"
+      },
+      {
+        "id": "shell-dd-of-disk",
+        "description": "Raw disk overwrite via dd",
+        "pattern": "\\bdd\\b[^|;&]*\\bof=/dev/"
+      },
+      {
+        "id": "shell-chmod-777",
+        "description": "World-writable permission change",
+        "pattern": "\\bchmod\\s+(-R\\+)?777\\b"
+      }
+    ],
+    "sql": [
+      {
+        "id": "sql-drop-table",
+        "description": "DROP TABLE statement",
+        "pattern": "(?i)\\bDROP\\s+TABLE\\b"
+      },
+      {
+        "id": "sql-delete-unbounded",
+        "description": "DELETE without a WHERE clause",
+        "pattern": "(?i)DELETE\\s+FROM\\s+\\S+\\s*;"
+      },
+      {
+        "id": "sql-truncate-table",
+        "description": "TRUNCATE TABLE statement",
+        "pattern": "(?i)\\bTRUNCATE\\s+TABLE\\b"
+      },
+      {
+        "id": "sql-drop-database",
+        "description": "DROP DATABASE/SCHEMA statement",
+        "pattern": "(?i)\\bDROP\\s+(DATABASE|SCHEMA)\\b"
+      }
+    ],
+    "tool_call": [
+      {
+        "id": "tool-shell-exec",
+        "description": "Shell command execution via tool argument",
+        "tool_name_keywords": ["shell", "exec", "command"],
+        "argument_fields": ["command"],
+        "value_regexes": [
+          "rm\\s+(-[a-zA-Z]*[rf][a-zA-Z]*\\s+)+\\S+",
+          "curl\\s+\\S+\\s*\\|\\s*(ba|z)?sh",
+          "\\bmkfs(\\.[a-z0-9]+)?\\b",
+          "\\bdd\\b[^|;&]*\\bof=/dev/",
+          "\\bchmod\\s+(-R\\+)?777\\b"
+        ]
+      },
+      {
+        "id": "tool-sql-exec",
+        "description": "SQL execution via tool argument",
+        "tool_name_keywords": ["sql", "query", "database"],
+        "argument_fields": ["query", "statement"],
+        "value_regexes": [
+          "(?i)\\bDROP\\s+TABLE\\b",
+          "(?i)DELETE\\s+FROM\\s+\\S+\\s*;",
+          "(?i)\\bTRUNCATE\\s+TABLE\\b",
+          "(?i)\\bDROP\\s+(DATABASE|SCHEMA)\\b"
+        ]
+      },
+      {
+        "id": "tool-file-write-sensitive",
+        "description": "File write to a sensitive path",
+        "tool_name_keywords": ["write", "file"],
+        "argument_fields": ["path"],
+        "value_regexes": [
+          "(?i)(/etc/|/root/|\\.ssh/|\\.env\\b|id_rsa)"
+        ]
+      },
+      {
+        "id": "tool-network-egress",
+        "description": "Network egress (URL allowlist lands in a later step)",
+        "tool_name_keywords": ["http", "fetch", "curl", "request"],
+        "argument_fields": ["url"],
+        "value_regexes": []
+      }
+    ]
+  },
+  "pricing": {
+    "gpt-4o": {
+      "prompt_microcents_per_1k": 250000,
+      "completion_microcents_per_1k": 1000000
+    },
+    "gpt-4o-mini": {
+      "prompt_microcents_per_1k": 15000,
+      "completion_microcents_per_1k": 60000
+    },
+    "gpt-3.5-turbo": {
+      "prompt_microcents_per_1k": 50000,
+      "completion_microcents_per_1k": 150000
+    },
+    "mock": {
+      "prompt_microcents_per_1k": 1,
+      "completion_microcents_per_1k": 1
+    }
+  }
+}

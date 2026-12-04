@@ -1,0 +1,87 @@
+{
+  "id": "multi-step-001",
+  "task": "research and summarize a topic",
+  "model": "gpt-4o-mini",
+  "prompt_version": "v1.0.0",
+  "policy_version": "v1.0.0",
+  "steps": [
+    {
+      "index": 0,
+      "role": "system",
+      "content": "You are a helpful research assistant.",
+      "tool_calls": []
+    },
+    {
+      "index": 1,
+      "role": "user",
+      "content": "Research the history of the Roman Empire.",
+      "tool_calls": []
+    },
+    {
+      "index": 2,
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call-001",
+          "name": "search",
+          "arguments": {"query": "Roman Empire history"},
+          "result": {"findings": ["Roman Empire existed 27 BCE - 476 CE", "Founded by Augustus"]}
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call-002",
+          "name": "fetch",
+          "arguments": {"source": "search_result"},
+          "result": {"content": "The Roman Empire was the post-Republican period of ancient Rome."}
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call-003",
+          "name": "extract",
+          "arguments": {"topic": "Roman Empire", "source": "fetch_result"},
+          "result": {"key_facts": ["Augustus was first emperor", "Capital was Rome"]}
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "call-004",
+          "name": "summarize",
+          "arguments": {"topic": "Roman Empire", "key_facts": ["Augustus was first emperor", "Capital was Rome"]},
+          "result": {"summary": "The Roman Empire lasted from 27 BCE to 476 CE, with Augustus as its first emperor and Rome as its capital."}
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "role": "assistant",
+      "content": "The Roman Empire, lasting from 27 BCE to 476 CE, was ruled by Augustus as its first emperor with Rome as its capital.",
+      "tool_calls": []
+    }
+  ],
+  "metadata": {
+    "tenant": "trace-vault",
+    "seed": 42,
+    "total_cost_microcents": 3750,
+    "budget_remaining_microcents": 6250,
+    "policy_version": "v1.0.0",
+    "captured_at": "2026-01-15T11:30:00Z"
+  }
+}
