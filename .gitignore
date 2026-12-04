@@ -41,6 +41,9 @@ test-results/
 # Logs
 *.log
 
+# Board watcher scratch (cursor state; the watcher script itself is tracked)
+.board-watch.*.cursor
+
 # Build artifacts (TypeScript incremental info, generated at build time)
 *.tsbuildinfo
 # Python editable-install artifacts
