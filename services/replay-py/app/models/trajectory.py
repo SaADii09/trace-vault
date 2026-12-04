@@ -41,10 +41,36 @@ class Trajectory(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class DiffDetail(BaseModel):
+    """One structured difference between a golden and a candidate step."""
+
+    step_index: int
+    kind: str  # missing_step | extra_step | field_drift | policy_block_difference | budget_difference | tool_error_difference
+    field: str | None = None
+    golden_value: Any = None
+    candidate_value: Any = None
+    severity: str = "minor"  # minor | major | critical
+
+
+class DiffSummary(BaseModel):
+    """Counts across the whole comparison."""
+
+    total_steps: int = 0
+    matching_steps: int = 0
+    missing_steps: int = 0
+    extra_steps: int = 0
+    field_drifts: int = 0
+    policy_block_differences: int = 0
+    budget_differences: int = 0
+
+
 class DiffResult(BaseModel):
     """Outcome of comparing a golden trajectory against a candidate one."""
 
     trajectory_id: str
     is_match: bool
     similarity: float = Field(ge=0.0, le=1.0)
-    differences: list[dict[str, Any]] = Field(default_factory=list)
+    first_divergence_index: int | None = None
+    divergence_kind: str | None = None
+    summary: DiffSummary = Field(default_factory=DiffSummary)
+    differences: list[DiffDetail] = Field(default_factory=list)
