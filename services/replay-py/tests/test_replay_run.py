@@ -3,7 +3,6 @@
 from fastapi.testclient import TestClient
 
 
-
 def test_replay_run_happy_path(client: TestClient) -> None:
     """POST /replay/run happy path: 200 with replayed Trajectory, updated versions, trace_id.
 

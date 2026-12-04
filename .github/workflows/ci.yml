@@ -64,15 +64,11 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install pip dependencies
+      - name: Install package with dev extras (pytest, ruff, black)
         working-directory: services/replay-py
         run: |
           python -m pip install --upgrade pip
-          pip install .
-
-      - name: Install ruff and black (versions pinned to pyproject dev deps)
-        run: |
-          pip install "ruff==0.8.*" "black==24.10.*"
+          pip install ".[dev]"
 
       - name: python -m pytest (services/replay-py)
         working-directory: services/replay-py
