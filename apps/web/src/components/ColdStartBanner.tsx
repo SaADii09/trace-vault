@@ -17,6 +17,9 @@ const INITIAL_STATE: ServiceState = { status: "unknown", latencyMs: null };
 
 /** A response slower than this counts as "cold" even when it succeeds. */
 const COLD_THRESHOLD_MS = 2000;
+/** A health check that does not settle in this window counts as
+ * "unreachable" — a hung check must never stall a page load. */
+const HEALTH_TIMEOUT_MS = 5000;
 const BASE_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_INTERVAL_MS = 30 * 60 * 1000;
 const DISMISS_KEY = "tracevault_warmup_dismissed";
@@ -47,8 +50,17 @@ async function checkService(
   fetchHealth: () => Promise<unknown>,
 ): Promise<ServiceState> {
   const started = performance.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await fetchHealth();
+    await Promise.race([
+      fetchHealth(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("health check timed out")),
+          HEALTH_TIMEOUT_MS,
+        );
+      }),
+    ]);
     const latencyMs = performance.now() - started;
     return {
       status: latencyMs > COLD_THRESHOLD_MS ? "cold" : "warm",
@@ -56,6 +68,8 @@ async function checkService(
     };
   } catch {
     return { status: "unreachable", latencyMs: null };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
