@@ -22,8 +22,8 @@
 
 pub mod drivers;
 pub mod mock_client;
-pub mod runner;
 pub mod rss_sampler;
+pub mod runner;
 pub mod stats;
 
 use std::path::Path;
@@ -111,8 +111,9 @@ impl Default for BenchmarkConfig {
             payload_chars: 1000,
             payload_model: "mock".to_string(),
             rss_sample_interval_ms: 500,
-            concurrency: "closed-loop pacing at qps; in-flight bounded by a semaphore of qps permits"
-                .to_string(),
+            concurrency:
+                "closed-loop pacing at qps; in-flight bounded by a semaphore of qps permits"
+                    .to_string(),
         }
     }
 }
@@ -306,9 +307,21 @@ impl RunMedian {
             return None;
         }
         Some(Self {
-            p50_us: median_f64(runs.iter().map(|run| run.latency.percentiles.p50_us).collect()),
-            p95_us: median_f64(runs.iter().map(|run| run.latency.percentiles.p95_us).collect()),
-            p99_us: median_f64(runs.iter().map(|run| run.latency.percentiles.p99_us).collect()),
+            p50_us: median_f64(
+                runs.iter()
+                    .map(|run| run.latency.percentiles.p50_us)
+                    .collect(),
+            ),
+            p95_us: median_f64(
+                runs.iter()
+                    .map(|run| run.latency.percentiles.p95_us)
+                    .collect(),
+            ),
+            p99_us: median_f64(
+                runs.iter()
+                    .map(|run| run.latency.percentiles.p99_us)
+                    .collect(),
+            ),
             rss_idle_mb: median_f64(runs.iter().map(|run| run.rss_idle_mb).collect()),
             rss_loaded_mb: median_f64(runs.iter().map(|run| run.rss_loaded_mb).collect()),
             samples: median_usize(runs.iter().map(|run| run.latency.samples).collect()),
@@ -405,7 +418,8 @@ impl HardwareInfo {
     /// Returns an error only when `sysinfo` cannot initialize; version
     /// lookups record an explicit "unavailable" string instead of failing.
     pub fn capture(python_executable: &str) -> Result<Self> {
-        let mut system = sysinfo::System::new().context("initializing sysinfo for hardware capture")?;
+        let mut system =
+            sysinfo::System::new().context("initializing sysinfo for hardware capture")?;
         system.refresh_cpu_list(sysinfo::CpuRefreshKind::everything());
         system.refresh_memory();
 
@@ -416,7 +430,10 @@ impl HardwareInfo {
             .filter(|brand| !brand.is_empty())
             .unwrap_or_else(|| "unknown".to_string());
         let total_ram_gb = (system.total_memory() as f64 / 1024f64.powi(3) * 100.0).round() / 100.0;
-        let os = match (sysinfo::System::long_os_version(), sysinfo::System::kernel_version()) {
+        let os = match (
+            sysinfo::System::long_os_version(),
+            sysinfo::System::kernel_version(),
+        ) {
             (Ok(long), Ok(kernel)) => format!("{long} (kernel {kernel})"),
             (Ok(long), Err(_)) => long,
             (Err(_), Ok(kernel)) => format!("kernel {kernel}"),
@@ -572,7 +589,10 @@ pub fn merge_results(document: &mut Value, request: &MergeRequest<'_>) -> Result
         bail!("refusing to merge into a document without schema_version {SCHEMA_VERSION}");
     }
     let current = serde_json::to_value(request.cfg).context("serializing benchmark config")?;
-    let existing = document.get("benchmark_config").cloned().unwrap_or(Value::Null);
+    let existing = document
+        .get("benchmark_config")
+        .cloned()
+        .unwrap_or(Value::Null);
     if existing != current {
         bail!(
             "refusing to merge: the existing results file was produced with a different benchmark_config ({existing}) than this run ({current}); use a fresh --out path"
@@ -599,7 +619,10 @@ pub fn merge_results(document: &mut Value, request: &MergeRequest<'_>) -> Result
     if let Value::Object(map) = &mut result_value {
         map.insert("status".to_string(), json!("measured"));
     }
-    if let Some(results) = document.get_mut("results").filter(|value| value.is_object()) {
+    if let Some(results) = document
+        .get_mut("results")
+        .filter(|value| value.is_object())
+    {
         if let Value::Object(map) = results {
             map.insert(key.to_string(), result_value.clone());
         }
@@ -626,7 +649,8 @@ pub fn merge_results(document: &mut Value, request: &MergeRequest<'_>) -> Result
 /// # Errors
 /// Propagates filesystem errors from the temp write or the rename.
 pub fn write_json_atomic(path: &Path, document: &Value) -> Result<()> {
-    let text = serde_json::to_string_pretty(document).context("serializing the results document")?;
+    let text =
+        serde_json::to_string_pretty(document).context("serializing the results document")?;
     let temp = path.with_extension(format!("json.tmp-{}", std::process::id()));
     std::fs::write(&temp, text)
         .with_context(|| format!("writing the temporary results file {}", temp.display()))?;
@@ -670,7 +694,11 @@ fn civil_from_days(days_since_epoch: i64) -> (i64, u64, u64) {
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100); // [0, 365]
     let month_index = (5 * day_of_year + 2) / 153; // [0, 11]
     let day = day_of_year - (153 * month_index + 2) / 5 + 1; // [1, 31]
-    let month = if month_index < 10 { month_index + 3 } else { month_index - 9 }; // [1, 12]
+    let month = if month_index < 10 {
+        month_index + 3
+    } else {
+        month_index - 9
+    }; // [1, 12]
     (if month <= 2 { year + 1 } else { year }, month, day)
 }
 #[cfg(test)]
@@ -679,7 +707,11 @@ mod tests {
     use std::time::Duration;
 
     fn temp_path(name: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("trace-vault-bench-{}-{}.json", name, std::process::id()))
+        std::env::temp_dir().join(format!(
+            "trace-vault-bench-{}-{}.json",
+            name,
+            std::process::id()
+        ))
     }
 
     fn sample_latency_stats() -> LatencyStats {
@@ -735,6 +767,75 @@ mod tests {
     }
 
     #[test]
+    fn document_round_trip_records_only_measured_results() {
+        // The artifact path: a fresh document starts pending, merge_results only
+        // accepts completed runs, the written file re-reads with the measured
+        // numbers, and both proxies can accumulate into one document.
+        let path = temp_path("document-round-trip");
+        let _ = std::fs::remove_file(&path);
+        let cfg = BenchmarkConfig::default();
+
+        let rust = proxy_result(ProxyKind::Rust);
+        let mut document = load_or_init_document(&path, &cfg, "python").expect("fresh document");
+        merge_results(&mut document, &merge_request(&cfg, ProxyKind::Rust, &rust))
+            .expect("rust merge");
+        write_json_atomic(&path, &document).expect("atomic write");
+
+        let reread = load_or_init_document(&path, &cfg, "python").expect("re-read");
+        let rust_results = reread
+            .pointer("/results/rust")
+            .expect("rust results present");
+        assert_eq!(rust_results.pointer("/status"), Some(&json!("measured")));
+        // qps_result(10, 100): run latencies 101..105, median 103.
+        assert_eq!(
+            rust_results.pointer("/by_qps/10/median/p50_us"),
+            Some(&json!(103.0))
+        );
+        assert_eq!(
+            rust_results.pointer("/by_qps/10/overhead_us/p50_us"),
+            Some(&json!(98.0))
+        );
+        assert!(
+            reread
+                .pointer("/hardware/cpu_model")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|cpu| !cpu.is_empty()),
+            "hardware captured"
+        );
+
+        // A second proxy merges into the same document without losing the first.
+        let python = proxy_result(ProxyKind::Python);
+        let mut second = load_or_init_document(&path, &cfg, "python").expect("reload");
+        merge_results(
+            &mut second,
+            &merge_request(&cfg, ProxyKind::Python, &python),
+        )
+        .expect("python merge");
+        write_json_atomic(&path, &second).expect("rewrite");
+
+        let final_document = load_or_init_document(&path, &cfg, "python").expect("final re-read");
+        assert!(final_document.pointer("/results/rust/by_qps/10").is_some());
+        assert!(final_document
+            .pointer("/results/python/by_qps/10")
+            .is_some());
+
+        // A mismatched config must refuse to merge (no silent fabrication).
+        let other_cfg = BenchmarkConfig {
+            qps_levels: vec![10],
+            ..Default::default()
+        };
+        assert!(
+            merge_results(
+                &mut second,
+                &merge_request(&other_cfg, ProxyKind::Python, &python)
+            )
+            .is_err(),
+            "config mismatch must be rejected"
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
     fn proxy_kind_round_trips_through_cli_tokens() {
         assert_eq!(ProxyKind::parse("rust"), Some(ProxyKind::Rust));
         assert_eq!(ProxyKind::parse("RUST"), Some(ProxyKind::Rust));
@@ -761,17 +862,62 @@ mod tests {
     #[test]
     fn config_validation_rejects_impossible_inputs() {
         let cases: Vec<(&str, BenchmarkConfig)> = vec![
-            ("empty ladder", BenchmarkConfig { qps_levels: vec![], ..Default::default() }),
-            ("zero qps", BenchmarkConfig { qps_levels: vec![10, 0], ..Default::default() }),
+            (
+                "empty ladder",
+                BenchmarkConfig {
+                    qps_levels: vec![],
+                    ..Default::default()
+                },
+            ),
+            (
+                "zero qps",
+                BenchmarkConfig {
+                    qps_levels: vec![10, 0],
+                    ..Default::default()
+                },
+            ),
             (
                 "qps above the safety cap",
-                BenchmarkConfig { qps_levels: vec![MAX_QPS_LEVEL + 1], ..Default::default() },
+                BenchmarkConfig {
+                    qps_levels: vec![MAX_QPS_LEVEL + 1],
+                    ..Default::default()
+                },
             ),
-            ("zero runs", BenchmarkConfig { runs_per_config: 0, ..Default::default() }),
-            ("zero duration", BenchmarkConfig { duration_seconds: 0, ..Default::default() }),
-            ("zero warmup", BenchmarkConfig { warmup_seconds: 0, ..Default::default() }),
-            ("empty payload", BenchmarkConfig { payload_chars: 0, ..Default::default() }),
-            ("zero rss interval", BenchmarkConfig { rss_sample_interval_ms: 0, ..Default::default() }),
+            (
+                "zero runs",
+                BenchmarkConfig {
+                    runs_per_config: 0,
+                    ..Default::default()
+                },
+            ),
+            (
+                "zero duration",
+                BenchmarkConfig {
+                    duration_seconds: 0,
+                    ..Default::default()
+                },
+            ),
+            (
+                "zero warmup",
+                BenchmarkConfig {
+                    warmup_seconds: 0,
+                    ..Default::default()
+                },
+            ),
+            (
+                "empty payload",
+                BenchmarkConfig {
+                    payload_chars: 0,
+                    ..Default::default()
+                },
+            ),
+            (
+                "zero rss interval",
+                BenchmarkConfig {
+                    rss_sample_interval_ms: 0,
+                    ..Default::default()
+                },
+            ),
         ];
         for (what, cfg) in cases {
             assert!(cfg.validate().is_err(), "{what} must be rejected");
@@ -780,15 +926,25 @@ mod tests {
 
     #[test]
     fn sanitized_config_sorts_and_dedups_qps_levels() {
-        let cfg = BenchmarkConfig { qps_levels: vec![200, 10, 50, 10], ..Default::default() }.sanitized();
+        let cfg = BenchmarkConfig {
+            qps_levels: vec![200, 10, 50, 10],
+            ..Default::default()
+        }
+        .sanitized();
         assert_eq!(cfg.qps_levels, vec![10, 50, 200]);
     }
 
     #[test]
     fn pacing_interval_matches_qps() {
         assert_eq!(BenchmarkConfig::pacing_interval(1), Duration::from_secs(1));
-        assert_eq!(BenchmarkConfig::pacing_interval(10), Duration::from_millis(100));
-        assert_eq!(BenchmarkConfig::pacing_interval(500), Duration::from_millis(2));
+        assert_eq!(
+            BenchmarkConfig::pacing_interval(10),
+            Duration::from_millis(100)
+        );
+        assert_eq!(
+            BenchmarkConfig::pacing_interval(500),
+            Duration::from_millis(2)
+        );
     }
 
     #[test]
@@ -800,7 +956,13 @@ mod tests {
         };
         let payload = cfg.payload();
         assert_eq!(payload["model"], "gpt-4o");
-        assert_eq!(payload["messages"][0]["content"].as_str().expect("string").len(), 1000);
+        assert_eq!(
+            payload["messages"][0]["content"]
+                .as_str()
+                .expect("string")
+                .len(),
+            1000
+        );
     }
 
     #[test]
@@ -815,20 +977,41 @@ mod tests {
         assert!((stats.percentiles.p50_us - 3.0).abs() < 1e-9);
         assert!((stats.percentiles.p95_us - 4.8).abs() < 1e-9);
         assert!((stats.percentiles.p99_us - 4.96).abs() < 1e-9);
-        assert!(LatencyStats::from_samples(&[], 0).is_none(), "no samples means no stats");
+        assert!(
+            LatencyStats::from_samples(&[], 0).is_none(),
+            "no samples means no stats"
+        );
     }
 
     #[test]
     fn percentiles_subtract_component_wise() {
-        let proxy = Percentiles { p50_us: 100.0, p95_us: 200.0, p99_us: 300.0 };
-        let baseline = Percentiles { p50_us: 80.0, p95_us: 150.0, p99_us: 250.0 };
+        let proxy = Percentiles {
+            p50_us: 100.0,
+            p95_us: 200.0,
+            p99_us: 300.0,
+        };
+        let baseline = Percentiles {
+            p50_us: 80.0,
+            p95_us: 150.0,
+            p99_us: 250.0,
+        };
         let overhead = proxy.subtract(&baseline);
-        assert_eq!(overhead, Percentiles { p50_us: 20.0, p95_us: 50.0, p99_us: 50.0 });
+        assert_eq!(
+            overhead,
+            Percentiles {
+                p50_us: 20.0,
+                p95_us: 50.0,
+                p99_us: 50.0
+            }
+        );
     }
 
     #[test]
     fn rss_sample_converts_to_megabytes() {
-        let sample = RssSample { elapsed_ms: 10, rss_bytes: (5.0 * MEGABYTE) as u64 };
+        let sample = RssSample {
+            elapsed_ms: 10,
+            rss_bytes: (5.0 * MEGABYTE) as u64,
+        };
         assert!((sample.rss_mb() - 5.0).abs() < 1e-6, "1024^2 bytes per MB");
     }
 
@@ -841,7 +1024,7 @@ mod tests {
                     .expect("one sample produces stats"),
                 rss_idle_mb: run as f64,
                 rss_loaded_mb: (run as f64) * 2.0,
-                rss_samples: run as usize,
+                rss_samples: run,
             })
             .collect();
         let median = RunMedian::from_runs(&runs).expect("five runs produce a median");
@@ -849,7 +1032,10 @@ mod tests {
         assert!((median.rss_idle_mb - 3.0).abs() < 1e-9);
         assert!((median.rss_loaded_mb - 6.0).abs() < 1e-9);
         assert_eq!(median.samples, 1); // median of five single-sample runs: each run has 1 latency sample
-        assert!(RunMedian::from_runs(&[]).is_none(), "no runs means no median");
+        assert!(
+            RunMedian::from_runs(&[]).is_none(),
+            "no runs means no median"
+        );
     }
 
     #[test]
@@ -860,13 +1046,21 @@ mod tests {
         assert_eq!(doc["proxies"]["rust"]["status"], "pending");
         assert_eq!(doc["proxies"]["python"]["status"], "pending");
         assert_eq!(doc["results"]["rust"]["status"], "pending");
-        assert!(doc["results"]["rust"].get("by_qps").is_none(), "no measured numbers in a skeleton");
-        assert!(doc["results"]["python"].get("by_qps").is_none());
-        assert!(doc["timestamp_utc"].as_str().expect("timestamp").ends_with('Z'));
         assert!(
-            doc["hardware"]["cpu_cores_logical"].as_u64().expect("cores") >= 1,
+            doc["results"]["rust"].get("by_qps").is_none(),
+            "no measured numbers in a skeleton"
+        );
+        assert!(doc["results"]["python"].get("by_qps").is_none());
+        assert!(doc["timestamp_utc"]
+            .as_str()
+            .expect("timestamp")
+            .ends_with('Z'));
+        assert!(
+            doc["hardware"]["cpu_cores_logical"]
+                .as_u64()
+                .expect("cores")
+                >= 1,
             "hardware capture must find at least one logical core"
         );
     }
-  
 }
