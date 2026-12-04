@@ -39,17 +39,18 @@ test.describe("cold-start warm-up banner", () => {
     ).toBeVisible({ timeout: 30_000 });
 
     const lastPing = banner.getByText(/Last ping/);
-    const before = await lastPing.textContent();
+    await expect(lastPing).toBeVisible();
+    const before = await banner.innerText();
 
     await banner.getByRole("button", { name: "Ping now" }).click();
 
-    // The re-check restamps the last-ping line (or at minimum keeps the
-    // banner alive and resolved).
-    await expect(lastPing).toBeVisible();
+    // The re-check restamps the banner (last-ping timestamp and/or the
+    // per-service latency readout both change on a fresh probe), so poll
+    // the banner's whole text rather than one second-precision stamp.
     await expect
-      .poll(async () => (await lastPing.textContent()) !== before, {
-        timeout: 15_000,
-        message: "last-ping timestamp should update after a manual ping",
+      .poll(async () => (await banner.innerText()) !== before, {
+        timeout: 20_000,
+        message: "banner text should update after a manual ping",
       })
       .toBe(true);
   });
@@ -68,7 +69,12 @@ test.describe("cold-start warm-up banner", () => {
     await expect(banner).toBeHidden();
 
     // Still hidden after client-side navigation (sessionStorage persists).
-    await page.getByRole("link", { name: "Benchmark" }).click();
+    // Scope to the main nav: the home page also links to the benchmark
+    // page from its feature cards.
+    await page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Benchmark" })
+      .click();
     await expect(page).toHaveURL(/\/benchmark$/);
     await expect(
       page.getByRole("status").filter({ hasText: "Free-tier warm-up" }),

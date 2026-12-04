@@ -30,8 +30,12 @@ test.describe("policy tester", () => {
 
     // The verdict comes from the live policy engine, not a stub.
     await expect(page.getByText("DENIED")).toBeVisible({ timeout: 30_000 });
+    // The reason also appears inside the raw-response <details>; assert on
+    // the reasons list specifically.
     await expect(
-      page.getByText(/sql denylist: sql-drop-table \(DROP TABLE statement\)/),
+      page
+        .getByRole("list")
+        .getByText(/sql denylist: sql-drop-table \(DROP TABLE statement\)/),
     ).toBeVisible();
 
     // The correlated trace id links back to the flamegraph page.

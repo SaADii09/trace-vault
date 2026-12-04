@@ -83,7 +83,9 @@ test.describe.serial("UI screenshots", () => {
     await page.getByRole("button", { name: "Run test" }).click();
     await expect(page.getByText("DENIED")).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByText(/sql denylist: sql-drop-table \(DROP TABLE statement\)/),
+      page
+        .getByRole("list")
+        .getByText(/sql denylist: sql-drop-table \(DROP TABLE statement\)/),
     ).toBeVisible();
     await page.waitForTimeout(500);
     await page.screenshot({ path: shot("06-policy-verdict.png"), fullPage: true });

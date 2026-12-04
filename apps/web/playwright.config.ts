@@ -20,7 +20,11 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:3000",
     trace: "on-first-retry",
-    video: "retain-on-failure",
+    // Video recording is off: it needs Playwright's ffmpeg build, and this
+    // environment's browser-registry downloads keep stalling mid-extraction
+    // (the system Chrome channel is used instead). Traces and screenshots
+    // carry the debugging signal without it.
+    video: "off",
     screenshot: "only-on-failure",
     headless: true,
     actionTimeout: 15_000,
@@ -29,10 +33,13 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      // Drives the machine's installed Google Chrome (channel: "chrome")
+      // instead of a downloaded Playwright chromium build: this
+      // environment's Playwright browser downloads kept stalling
+      // mid-extraction, and the installed stable Chrome is newer and
+      // already present. No extra dependency required.
+      use: { ...devices["Desktop Chrome"], channel: "chrome" },
     },
-    // Firefox/WebKit omitted deliberately: chromium covers the Next.js
-    // rendering surface under test and keeps the runtime budget small.
   ],
   webServer: [
     {

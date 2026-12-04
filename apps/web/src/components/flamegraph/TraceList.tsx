@@ -13,7 +13,12 @@ interface TraceListProps {
 }
 
 function formatCreatedAt(createdAt: string): string {
-  const date = new Date(createdAt);
+  // The Rust proxy serializes timestamps with nanosecond precision
+  // (e.g. "2026-12-04T17:11:13.739353100Z"); JavaScript's Date parses at
+  // most 3 fractional digits, so trim the fraction before parsing.
+  const normalized = createdAt.replace(/(\.\d{3})\d+/, "$1");
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return createdAt;
   return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
@@ -47,7 +52,7 @@ function TraceRow({
       <td className="p-3 align-middle text-slate-600">{trace.kind}</td>
       <td className="p-3 align-middle text-slate-600">{trace.summary}</td>
       <td className="p-3 align-middle text-slate-500 text-xs">
-        {formatCreatedAt(trace.createdAt)}
+        {formatCreatedAt(trace.created_at)}
       </td>
       <td className="p-3 align-middle text-slate-600">{trace.tenant}</td>
       <td className="p-3 align-middle">

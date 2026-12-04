@@ -57,8 +57,9 @@ export interface TraceVaultMeta {
 export interface TraceRecord {
   /** Unique trace id. */
   id: string;
-  /** ISO 8601 creation timestamp. */
-  createdAt: string;
+  /** ISO 8601 creation timestamp (the proxy serializes `created_at` with
+   * nanosecond precision; see formatCreatedAt for the parsing note). */
+  created_at: string;
   /** Tenant that issued the request. */
   tenant: string;
   /** Interaction kind, e.g. "chat.completions" or "mcp.intercept". */
