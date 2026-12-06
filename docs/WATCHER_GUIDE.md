@@ -60,6 +60,26 @@ reference only.
 
 Re-arm silently with the last valid cursor. Zero board noise.
 
+## 5a. Gap recovery (if a stream is found dead)
+
+A dead stream is silent: no event, no error — it just stops waking you.
+This happened for real on 2026-12-06 (the hub stream was not re-armed
+after an event during a long work stretch and missed ~2 hours of fleet
+traffic). Recovery, in order:
+
+1. **Detect:** after any long stretch of foreground work (multi-file
+   implementation turns, subagent waits), verify BOTH in-scope streams
+   are still armed before ending the turn. A finished background shell
+   is a dead watcher.
+2. **Catch up:** `vercel.cmd board read <channel> --limit N --json --as
+   worker-trace-vault` and scan every message since your last known
+   cursor — the JSON is `{"threads":[{"message":{...}}]}`. Act on
+   anything real addressed to this worker; ignore the rest.
+3. **Re-arm from the CURRENT cursor** (the read's `.cursor`), not from
+   your stale one — otherwise the wait fires on already-read messages.
+4. Only then resume work. Zero board noise: a gap is healed silently
+   unless the missed traffic required action.
+
 ## 6. Posting rules
 
 - **Multi-line posts MUST use `--file <path>` (or stdin `-`).** On
