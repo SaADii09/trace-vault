@@ -2,20 +2,32 @@ import { forwardRef, type HTMLAttributes } from "react";
 
 import { cn } from "@/lib/utils";
 
-export type BadgeVariant = "neutral" | "positive" | "warning" | "danger";
+export type BadgeVariant =
+  | "neutral"
+  | "positive"
+  | "warning"
+  | "danger"
+  | "info";
 export type BadgeSize = "sm" | "md" | "lg";
 
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+  variant?: BadgeVariant;
+  size?: BadgeSize;
+}
+
+// Ledger chips: hairline border + tinted surface + AA-verified ink.
 const variantClasses: Record<BadgeVariant, string> = {
-  neutral: "bg-slate-100 text-slate-600",
-  positive: "bg-green-100 text-green-800",
-  warning: "bg-yellow-100 text-yellow-800",
-  danger: "bg-red-100 text-red-800",
+  neutral: "border-hairline-strong bg-paper-sunken text-ink-500",
+  positive: "border-teal-200 bg-teal-50 text-teal-800",
+  warning: "border-verdict-warn/30 bg-verdict-warn/10 text-verdict-warn",
+  danger: "border-verdict-deny/30 bg-verdict-deny/10 text-verdict-deny",
+  info: "border-verdict-info/30 bg-verdict-info/10 text-verdict-info",
 };
 
 const sizeClasses: Record<BadgeSize, string> = {
   sm: "h-6 px-2 text-xs",
-  md: "h-8 px-3 text-sm",
-  lg: "h-10 px-4 text-base",
+  md: "h-7 px-2.5 text-sm",
+  lg: "h-9 px-3 text-base",
 };
 
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
@@ -27,7 +39,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
       <span
         ref={ref}
         className={cn(
-          "inline-flex items-center rounded-md border px-2 py-1.5 text-sm font-medium",
+          "inline-flex items-center gap-1.5 rounded-full border font-medium",
           variantClasses[variant],
           sizeClasses[size],
           className,
@@ -37,8 +49,3 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
     );
   },
 );
-
-export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
-  variant?: BadgeVariant;
-  size?: BadgeSize;
-}

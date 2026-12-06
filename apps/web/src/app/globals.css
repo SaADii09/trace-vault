@@ -1,9 +1,65 @@
+/* TraceVault's bespoke type system, self-hosted via @fontsource so the
+   build stays hermetic (next/font/google's API parser breaks on Next
+   14.2.35 against Google's current CSS response): Fraunces headings,
+   IBM Plex Sans body, IBM Plex Mono ids/metrics. */
+@import "@fontsource/fraunces/500.css";
+@import "@fontsource/fraunces/600.css";
+@import "@fontsource/fraunces/700.css";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: light;
+    --font-display: "Fraunces", Georgia, serif;
+    --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  /* Fraunces for every heading by default — the display voice is the
+     identity, the sans voice is the workhorse. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+  }
+
+  ::selection {
+    @apply bg-teal-600/20 text-ink;
+  }
+
+  /* One focus-ring style across the app (shared portfolio chrome):
+     teal ring + paper offset, keyboard-only. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-teal-600 ring-offset-2 ring-offset-paper;
+  }
+}
+
+@layer utilities {
+  /* Tabular figures on every live metric, table, and ledger row. */
+  .nums {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  /* Ledger-row hairline: the motif's atomic unit. */
+  .ledger-rule {
+    @apply border-b border-hairline;
+  }
+
+  /* Quiet monospace id chip — trace ids, hashes, tenant keys. */
+  .id-chip {
+    @apply rounded-control bg-paper-sunken px-1.5 py-0.5 font-mono text-xs text-ink-700;
   }
 }

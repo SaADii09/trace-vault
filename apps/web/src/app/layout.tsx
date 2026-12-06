@@ -17,7 +17,16 @@ export const metadata: Metadata = {
     "Trace, replay, and policy testing for tool-calling LLM proxies — Rust proxy, Python replay, Next.js UI.",
 };
 
-const navItems = [
+// Shared portfolio frame (identical across the five fleet apps): wordmark,
+// Work · Resume · Contact. The interiors below stay 100% bespoke.
+const portfolioNav = [
+  { href: "/", label: "Work" },
+  { href: "https://www.linkedin.com/in/saadahmad879/", label: "Resume" },
+  { href: "https://github.com/SaADii09", label: "Contact" },
+];
+
+// Bespoke interior: the app's own surfaces.
+const surfaceNav = [
   { href: "/", label: "Home" },
   { href: "/flamegraph", label: "Flamegraph" },
   { href: "/policy-tester", label: "Policy Tester" },
@@ -28,20 +37,32 @@ const navItems = [
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className="flex min-h-screen flex-col">
+      <body className="flex min-h-screen flex-col bg-paper">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-ink focus:px-4 focus:py-2 focus:text-paper"
+        >
+          Skip to content
+        </a>
         <ColdStartBanner />
-        <header className="border-b border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-            <Link href="/" className="text-lg font-bold text-slate-900">
-              TraceVault
+        <header className="border-b border-hairline bg-paper-raised">
+          <div className="mx-auto flex max-w-vault items-center justify-between px-4 py-3">
+            <Link
+              href="/"
+              className="font-display text-lg font-semibold tracking-tight text-ink"
+            >
+              SAAD AHMAD
             </Link>
-            <nav aria-label="Main navigation">
-              <ul className="flex items-center gap-4 text-sm text-slate-600">
-                {navItems.map((item) => (
-                  <li key={item.href}>
+            <nav aria-label="Portfolio">
+              <ul className="flex items-center gap-5 text-sm text-ink-500">
+                {portfolioNav.map((item) => (
+                  <li key={item.label}>
                     <Link
                       href={item.href}
-                      className="hover:text-slate-900 hover:underline"
+                      className="transition-colors hover:text-teal-600"
+                      {...(item.href.startsWith("http")
+                        ? { target: "_blank", rel: "noreferrer" }
+                        : {})}
                     >
                       {item.label}
                     </Link>
@@ -50,12 +71,44 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               </ul>
             </nav>
           </div>
+          <nav
+            aria-label="TraceVault surfaces"
+            className="border-t border-hairline bg-paper"
+          >
+            <ul className="mx-auto flex max-w-vault gap-1 px-4 text-sm">
+              {surfaceNav.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="inline-block border-b-2 border-transparent px-3 py-2 text-ink-500 transition-colors hover:border-teal-300 hover:text-ink aria-[current=page]:border-teal-600 aria-[current=page]:text-ink"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </header>
-        <main className="flex-1">{children}</main>
-        <footer className="border-t border-slate-200 bg-white">
-          <div className="mx-auto max-w-5xl px-4 py-4 text-xs text-slate-500">
-            TraceVault — Rust policy proxy, Python trajectory replay, and the
-            Step 6 UI (flamegraph, policy tester, benchmark, cold-start).
+        <main id="main" className="flex-1">
+          {children}
+        </main>
+        <footer className="border-t border-hairline bg-paper-raised">
+          <div className="mx-auto flex max-w-vault flex-col gap-1 px-4 py-5 text-sm text-ink-500 sm:flex-row sm:items-center sm:justify-between">
+            <p>
+              <span className="font-display font-semibold text-ink">
+                trace-vault
+              </span>{" "}
+              — a vault of receipts you can audit: deterministic tracing,
+              replay, and policy enforcement for tool-calling LLM agents.
+            </p>
+            <a
+              href="https://github.com/SaADii09/trace-vault"
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-xs transition-colors hover:text-teal-600"
+            >
+              github.com/SaADii09/trace-vault
+            </a>
           </div>
         </footer>
         <Analytics />

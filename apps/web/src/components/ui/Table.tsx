@@ -7,14 +7,17 @@ import type {
 
 import { cn } from "@/lib/utils";
 
+// Ledger table: hairline row rules, tabular figures by default, micro-caps
+// headers. Dense columns may scroll INSIDE the card (contained), never the
+// document (no horizontal overflow of the page).
 export function Table({
   className,
   ...props
 }: TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-auto">
+    <div className="w-full overflow-x-auto">
       <table
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("nums w-full caption-bottom text-sm", className)}
         {...props}
       />
     </div>
@@ -25,7 +28,9 @@ export function TableHeader({
   className,
   ...props
 }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("[&_tr]:border-b", className)} {...props} />;
+  return (
+    <thead className={cn("[&_tr]:border-b [&_tr]:border-hairline", className)} {...props} />
+  );
 }
 
 export function TableBody({
@@ -33,7 +38,10 @@ export function TableBody({
   ...props
 }: HTMLAttributes<HTMLTableSectionElement>) {
   return (
-    <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props} />
+    <tbody
+      className={cn("[&_tr:last-child]:border-0", className)}
+      {...props}
+    />
   );
 }
 
@@ -44,7 +52,7 @@ export function TableRow({
   return (
     <tr
       className={cn(
-        "border-b border-slate-200 transition-colors hover:bg-slate-50",
+        "border-b border-hairline transition-colors hover:bg-teal-50/50",
         className,
       )}
       {...props}
@@ -59,7 +67,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        "h-10 px-3 text-left align-middle text-xs font-semibold uppercase tracking-wide text-slate-500",
+        "h-10 px-3 text-left align-middle text-xs font-semibold uppercase tracking-wide text-ink-500",
         className,
       )}
       {...props}
@@ -73,7 +81,7 @@ export function TableCell({
 }: TdHTMLAttributes<HTMLTableCellElement>) {
   return (
     <td
-      className={cn("p-3 align-middle text-slate-700", className)}
+      className={cn("p-3 align-middle text-ink-700", className)}
       {...props}
     />
   );
