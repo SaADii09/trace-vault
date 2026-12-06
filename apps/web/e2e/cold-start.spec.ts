@@ -70,12 +70,15 @@ test.describe("cold-start warm-up banner", () => {
 
     // Still hidden after client-side navigation (sessionStorage persists).
     // Scope to the surface nav: the home page also links to the benchmark
-    // page from its ledger index.
+    // page from its ledger index. The generous URL timeout covers the dev
+    // server's on-demand route compile (the benchmark route pulls in a
+    // 1233-line JSON artifact + recharts), which can outlast a default
+    // 5s window when this test is the first to visit the route.
     await page
       .getByRole("navigation", { name: "TraceVault surfaces" })
       .getByRole("link", { name: "Benchmark" })
       .click();
-    await expect(page).toHaveURL(/\/benchmark$/);
+    await expect(page).toHaveURL(/\/benchmark$/, { timeout: 30_000 });
     await expect(
       page.getByRole("status").filter({ hasText: "Free-tier warm-up" }),
     ).toBeHidden();

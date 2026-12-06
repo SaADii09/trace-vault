@@ -44,7 +44,7 @@ export function TimelineRow({
     <button
       type="button"
       className={cn(
-        "flex w-full items-center gap-3 border-b border-hairline py-2 text-left text-sm last:border-b-0",
+        "flex w-full items-center gap-3 border-b border-hairline py-3 text-left text-sm last:border-b-0",
         isSelected ? "bg-teal-50" : "hover:bg-paper-sunken/60",
       )}
       onClick={() => onSelect?.(span.id)}

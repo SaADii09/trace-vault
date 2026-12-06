@@ -41,13 +41,14 @@ function TraceRow({
 
   return (
     <tr className="border-b border-hairline transition-colors last:border-b-0 hover:bg-teal-50/50">
-      {/* The trace id is the row's keyboard-operable control — a real button
-          inside the first cell, so tab users can select without a mouse. */}
-      <td className="p-3 align-middle">
+      {/* The trace id is the row's keyboard-operable control — a real,
+          full-height button filling the first cell (a 44px touch target),
+          so tab and touch users can select without a mouse. */}
+      <td className="p-0 align-middle">
         <button
           type="button"
           onClick={() => onSelect(trace.id)}
-          className="id-chip max-w-[16rem] truncate text-left transition-colors hover:border-teal-300 hover:text-teal-700"
+          className="id-chip inline-flex h-11 w-full max-w-[16rem] items-center truncate text-left transition-colors hover:border-teal-300 hover:text-teal-700"
           title={`Select trace ${trace.id}`}
         >
           {trace.id}
@@ -187,7 +188,7 @@ export function TraceList({
                 : "Send a request through the policy proxy and its receipt will appear here."}
             </p>
             {tenantFilter !== undefined && (
-              <Button variant="secondary" size="sm" onClick={handleClearFilter}>
+              <Button variant="secondary" onClick={handleClearFilter}>
                 Clear filter
               </Button>
             )}
@@ -202,7 +203,7 @@ export function TraceList({
   if (hasMore && !loading && !isLoadingMore) {
     loadMoreBtn = (
       <div className="pt-2 text-center">
-        <Button variant="secondary" size="sm" onClick={loadMore}>
+        <Button variant="secondary" onClick={loadMore}>
           Load more
         </Button>
       </div>
@@ -232,19 +233,20 @@ export function TraceList({
         </Button>
       </div>
 
-      {/* Traces table — wide on purpose, but it scrolls INSIDE the card,
-          never the document. */}
+      {/* Traces table — wide on purpose: the ledger keeps a real minimum
+          width and scrolls INSIDE the card (never the document), so
+          scrolled columns stay readable instead of squeezing every cell. */}
       <div className="overflow-hidden rounded-surface border border-hairline bg-paper-raised shadow-lift">
         <div className="overflow-x-auto">
-          <table className="nums min-w-full text-sm">
+          <table className="nums min-w-[52rem] text-sm">
             <thead>
               <tr className="border-b border-hairline text-left text-xs uppercase tracking-wide text-ink-500">
-                <th className="px-3 py-2 font-medium">Trace</th>
-                <th className="px-3 py-2 font-medium">Kind</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Trace</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Kind</th>
                 <th className="px-3 py-2 font-medium">Summary</th>
-                <th className="px-3 py-2 font-medium">Created</th>
-                <th className="px-3 py-2 font-medium">Tenant</th>
-                <th className="px-3 py-2 font-medium">Cost</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Created</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Tenant</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">Cost</th>
               </tr>
             </thead>
             <tbody>{tableRows}</tbody>
@@ -260,7 +262,7 @@ export function TraceList({
         >
           <span className="font-medium">{error}</span>
           <button
-            className={buttonClasses("ghost", "sm", "text-verdict-deny underline underline-offset-2")}
+            className={buttonClasses("ghost", "md", "text-verdict-deny underline underline-offset-2")}
             onClick={() => {
               setError(null);
               loadTraces(tenantFilter ?? undefined, cursor);

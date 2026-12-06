@@ -77,7 +77,9 @@ test.describe("home page", () => {
         .getByRole("navigation", { name: "TraceVault surfaces" })
         .getByRole("link", { name: route.link })
         .click();
-      await expect(page).toHaveURL(new RegExp(`${route.path}$`));
+      await expect(page).toHaveURL(new RegExp(`${route.path}$`), {
+        timeout: 30_000,
+      });
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
         route.heading,
       );

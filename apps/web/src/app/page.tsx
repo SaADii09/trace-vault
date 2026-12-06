@@ -112,21 +112,25 @@ export default function HomePage() {
           <table className="nums w-full text-sm">
             <thead>
               <tr className="border-b border-hairline text-left text-xs uppercase tracking-wide text-ink-500">
-                <th className="px-5 py-2 font-medium">Span</th>
-                <th className="px-5 py-2 font-medium">Status</th>
-                <th className="px-5 py-2 text-right font-medium">Duration</th>
+                <th className="px-3 py-2 font-medium sm:px-5">Span</th>
+                <th className="px-3 py-2 font-medium sm:px-5">Status</th>
+                <th className="whitespace-nowrap px-3 py-2 text-right font-medium sm:px-5">
+                  Duration
+                </th>
               </tr>
             </thead>
             <tbody>
               {receiptRows.map((row) => (
                 <tr key={row.name} className="border-b border-hairline">
-                  <td className="px-5 py-3 font-mono text-ink-700">
+                  <td className="max-w-[9rem] truncate px-3 py-3 font-mono text-ink-700 sm:max-w-none sm:px-5">
                     {row.name}
                   </td>
-                  <td className="px-5 py-3">
-                    <Badge variant={statusTone(row.status)}>{row.status}</Badge>
+                  <td className="px-3 py-3 sm:px-5">
+                    <Badge variant={statusTone(row.status)} size="sm">
+                      {row.status}
+                    </Badge>
                   </td>
-                  <td className="nums px-5 py-3 text-right font-mono text-ink-700">
+                  <td className="nums whitespace-nowrap px-3 py-3 text-right font-mono text-ink-700 sm:px-5">
                     {row.ms} ms
                   </td>
                 </tr>

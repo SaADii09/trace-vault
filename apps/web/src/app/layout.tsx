@@ -59,7 +59,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                   <li key={item.label}>
                     <Link
                       href={item.href}
-                      className="transition-colors hover:text-teal-600"
+                      className="inline-block py-1 transition-colors hover:text-teal-600"
                       {...(item.href.startsWith("http")
                         ? { target: "_blank", rel: "noreferrer" }
                         : {})}
@@ -82,7 +82,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className="inline-block border-b-2 border-transparent px-3 py-2 text-ink-500 transition-colors hover:border-teal-300 hover:text-ink aria-[current=page]:border-teal-600 aria-[current=page]:text-ink"
+                    className="inline-block border-b-2 border-transparent px-3 py-3 text-ink-500 transition-colors hover:border-teal-300 hover:text-ink aria-[current=page]:border-teal-600 aria-[current=page]:text-ink"
                   >
                     {item.label}
                   </Link>

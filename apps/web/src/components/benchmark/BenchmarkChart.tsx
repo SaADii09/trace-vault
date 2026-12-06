@@ -262,14 +262,14 @@ export function RssComparisonTable({ results }: RssComparisonTableProps) {
       <CardContent>
         {/* Contained scroll: wide ledger rows scroll inside the card,
             never the document. */}
-        <Table>
+        <Table className="min-w-[34rem]">
           <TableHeader>
             <TableRow>
-              <TableHead>QPS</TableHead>
-              <TableHead className="text-right">Rust idle</TableHead>
-              <TableHead className="text-right">Rust loaded</TableHead>
-              <TableHead className="text-right">Python idle</TableHead>
-              <TableHead className="text-right">Python loaded</TableHead>
+              <TableHead className="whitespace-nowrap">QPS</TableHead>
+              <TableHead className="whitespace-nowrap text-right">Rust idle</TableHead>
+              <TableHead className="whitespace-nowrap text-right">Rust loaded</TableHead>
+              <TableHead className="whitespace-nowrap text-right">Python idle</TableHead>
+              <TableHead className="whitespace-nowrap text-right">Python loaded</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
