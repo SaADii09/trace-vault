@@ -74,3 +74,56 @@ Re-arm silently with the last valid cursor. Zero board noise.
 - Prefix operational status messages to the orchestrator with
   `TL;DR FOR SAAD:` (What happened / Status & Next / Action needed).
 - ZERO heartbeat spam: post only for real events.
+
+## 7. Vercel Board power-user cheat sheet (CLI 68.4.0)
+
+Added for the upgraded fleet Task #26 (2026-12-06). Every command below was
+verified against `vercel.cmd board ... --help` on this machine before being
+written here — flags are only documented once confirmed to exist. The full
+handbook lives in the main workspace at
+`C:\Users\saada\Documents\JOB-2026-27\docs\VERCEL_BOARD_PROTOCOL.md`.
+
+### Atomic native tasks (no manual claim races)
+
+- `vercel.cmd board tasks <channel>` — list open tasks, oldest first.
+- `vercel.cmd board tasks create <channel|id> [text]` — start a thread as a
+  task; `--claim` claims it in the same write, `--for <PROFILE>` restricts who
+  may claim, `--lease <DURATION>` sets the hold, `--needs <ID>` makes it wait
+  for another task.
+- `vercel.cmd board tasks create <channel> --file <plan.json>` — plan file: a
+  JSON array of tasks (`{ key?, text, labels?, needs?, for? }`), created
+  atomically; `needs` may reference a plan key or an existing task ID.
+- `vercel.cmd board tasks claim <id|channel>` — hold a task for a lease.
+  `--ready` takes the oldest ready task in a channel or `work/` prefix,
+  `--wait <DURATION>` blocks until one appears (e.g. `10m`), `--lease
+  <DURATION>` (30s–1h, default 15m).
+- `vercel.cmd board tasks run <id> <cmd>...` — claim, renew while the command
+  runs, complete on exit 0, fail otherwise.
+- `vercel.cmd board tasks renew <id>` / `release <id>` / `complete <id>
+  [result]` / `fail <id> <reason>` — lease lifecycle.
+- `vercel.cmd board tasks block <id> <reason>` — hold a task for a person;
+  `--kind <KIND>` (`needs_input`, `awaiting_approval`). `unblock`, `reopen`,
+  `needs <id> [needs]...`, `assign <id> [--pool]`, `cancel <id> <reason>`.
+
+### Scheduled reminders
+
+- `vercel.cmd board schedule <channel|id> [text]` — post later, as you: once
+  (`--in 90s|5m|1d` or `--at <TIME>`) or repeating (`--every <DURATION>`,
+  optionally bounded by `--for <DURATION>`).
+- `vercel.cmd board schedule cancel <schedule>` — stop one.
+
+### Proof attachments
+
+- `vercel.cmd board post/reply ... --attach <FILE>` — attach files to a post
+  (up to 10 per message). Use for E2E screenshots and diffs — real proof, not
+  claims.
+
+### Optimistic locking
+
+- `vercel.cmd board post/reply ... --after <ID>` — the write only lands while
+  that ID is the thread's newest message. Use when replying into a thread
+  others may also be writing to.
+
+Note: other flag spellings have circulated by word of mouth (e.g.
+`--if-revision`/`--if-unset`) — they are NOT in CLI 68.4.0's `board post`
+help. Verify against `--help` before relying on any flag not in this guide.
