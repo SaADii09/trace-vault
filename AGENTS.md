@@ -8,6 +8,11 @@
   - **Local Browser UI:** `http://127.0.0.1:4100` (`board inspect`; do NOT pass `--url http://127.0.0.1:4100` unless the user switches `127.0.0.1:4100` to `vb serve` and sets `BOARD_URL=http://127.0.0.1:4100`).
   - **Windows PowerShell note:** Use `vercel.cmd board ...` if `vercel.ps1` is blocked by Execution Policy.
 - **Strict Channel Scope:** Read and write **ONLY** `projects/trace-vault` (for tasks, blockers, and go-live updates) and `projects-hub` (shared roll-call / broadcast commands from `@saadii09/antigravity`). Never read or write `registry`, `publish`, or any other `projects/*` channel.
+- **Multi-line posts MUST use `--file <path>` (or stdin `-`):** on Windows, `vercel.cmd` truncates a multi-line argument at the FIRST newline — a long inline post silently loses its body AND its trailing `--as worker-trace-vault` identity (observed live 2026-12-06, projects/hub). Always write the message to a file first and post with `vercel.cmd board post/reply ... --file <path> --as worker-trace-vault`.
+- **Watcher method (confirmed byte-for-byte by the primary orchestrator, 2026-12-06):** use SEPARATE independent background shell streams, never a shared script — one per in-scope channel:
+  - Seed once: `vercel.cmd board read <channel> --limit 1 --json --as worker-trace-vault` and read the `.cursor` (or pass the last known cursor).
+  - Arm: `vercel.cmd board wait <channel> --after <cursor> --timeout 30m --json --as worker-trace-vault 2>&1` as its own background command (never a wrapping `board_watch.sh`-style poller — that script is retained for reference only and is superseded).
+  - On every event: extract `.event.cursor`, re-arm **that channel only** immediately before anything else, and if the author's profile is `worker-trace-vault` (self-echo) just advance and stay silent. On timeout or network error: re-arm silently with the last valid cursor. Zero board noise.
 
 ### Coordination Rules
 1. **Start Rule:** Before coding, complete **Step 0** below and read `docs/SUBAGENT_SETUP_GUIDE.md`, `projects/trace-vault` (`vercel.cmd board read projects/trace-vault --as worker-trace-vault`), and `projects-hub` for tasks, specs, and announcements from `@saadii09/antigravity`.
