@@ -125,7 +125,12 @@ export default function FlamegraphPage() {
           </div>
         </section>
 
-        <section aria-labelledby="trace-detail-heading" className="min-w-0 space-y-4">
+        {/* The lineage spine: one hairline connecting the ledger to the
+              waterfall — the app's namesake thread, made visible. */}
+        <section
+          aria-labelledby="trace-detail-heading"
+          className="min-w-0 space-y-4 lg:border-l lg:border-hairline lg:pl-6"
+        >
           <h2
             id="trace-detail-heading"
             className="text-xs font-semibold uppercase tracking-wide text-ink-500"

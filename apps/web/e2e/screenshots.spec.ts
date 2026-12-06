@@ -66,6 +66,23 @@ test.describe.serial("UI screenshots", () => {
     await page.screenshot({ path: shot("04-flamegraph-selected.png"), fullPage: true });
   });
 
+  test("04b trace detail drawer open on a selected span", async ({
+    page,
+  }) => {
+    await page.goto("/flamegraph");
+    const rows = page.locator("table tbody tr");
+    await expect
+      .poll(async () => rows.count(), { timeout: 30_000 })
+      .toBeGreaterThanOrEqual(3);
+    await rows.first().getByRole("button").click();
+    await page.getByRole("button", { name: /policy_scan span/ }).click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByText("Span JSON")).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: shot("08-trace-drawer.png"), fullPage: true });
+  });
+
   test("05 flamegraph empty state", async ({ page }) => {
     await page.goto("/flamegraph");
     await expect(

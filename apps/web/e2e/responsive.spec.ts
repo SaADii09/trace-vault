@@ -106,5 +106,16 @@ test.describe.serial("responsive overflow contract (Stage 3)", () => {
       path: shot("mobile-375-flamegraph-selected.png"),
       fullPage: true,
     });
+
+    // The interactive artifact: open the span drawer so Roast Pass
+    // scores a real interactive state instead of only static pages.
+    await page.getByRole("button", { name: /policy_scan span/ }).click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.screenshot({
+      path: shot("mobile-375-trace-drawer.png"),
+      fullPage: true,
+    });
   });
 });
