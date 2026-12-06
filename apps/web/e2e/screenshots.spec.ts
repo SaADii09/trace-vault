@@ -93,8 +93,11 @@ test.describe.serial("UI screenshots", () => {
 
   test("07 benchmark page with measured data", async ({ page }) => {
     await page.goto("/benchmark");
-    await expect(page.getByText("Rust p50 overhead")).toBeVisible();
-    await page.waitForTimeout(1000); // recharts animation settles
+    await expect(
+      page.getByRole("region", { name: "Rust (axum)" }),
+    ).toBeVisible();
+    await expect(page.getByRole("region", { name: "Python (FastAPI)" })).toBeVisible();
+    await page.waitForTimeout(1000); // recharts settles
     await page.screenshot({ path: shot("07-benchmark.png"), fullPage: true });
   });
 });

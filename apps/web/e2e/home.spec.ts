@@ -34,10 +34,14 @@ test.describe("home page", () => {
       await expect(nav.getByRole("link", { name: label })).toBeVisible();
     }
 
+    // Scoped to the footer landmark: the same positioning phrase also
+    // appears in the hero, so an unscoped getByText is ambiguous.
     await expect(
-      page.getByText(
-        /deterministic tracing, replay, and policy enforcement for tool-calling LLM agents/i,
-      ),
+      page
+        .getByRole("contentinfo")
+        .getByText(
+          /deterministic tracing, replay, and policy enforcement for tool-calling LLM agents/i,
+        ),
     ).toBeVisible();
   });
 
@@ -58,7 +62,7 @@ test.describe("home page", () => {
       {
         link: "Benchmark",
         path: "/benchmark",
-        heading: /Rust vs Python Proxy Overhead/,
+        heading: /Rust vs Python proxy overhead/,
       },
       {
         link: "Cold-Start",

@@ -70,27 +70,26 @@ export function FlamegraphView({ trace, onSelectSpan }: FlamegraphViewProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {trace ? (
-            <>
-              <span className="font-mono id-chip">{trace.id}</span>
-              <span className="text-ink-500">tenant</span>
-              <span className="font-mono text-base text-ink-700">
-                {trace.tenantId}
-              </span>
-              <span className="text-ink-500">model</span>
-              <span className="font-mono text-base text-ink-700">
-                {trace.model}
-              </span>
-              <span className="text-ink-500">total</span>
-              <span className="nums font-mono text-base text-ink">
-                {trace.totalDurationMs.toFixed(1)} ms
-              </span>
-            </>
-          ) : (
-            "Span waterfall"
-          )}
-        </CardTitle>
+        {/* The card title names the loaded trace; with no trace the section
+            heading above owns the "Span waterfall" label — a card never
+            repeats its own section's heading. */}
+        {trace && (
+          <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-mono id-chip">{trace.id}</span>
+            <span className="text-ink-500">tenant</span>
+            <span className="font-mono text-base text-ink-700">
+              {trace.tenantId}
+            </span>
+            <span className="text-ink-500">model</span>
+            <span className="font-mono text-base text-ink-700">
+              {trace.model}
+            </span>
+            <span className="text-ink-500">total</span>
+            <span className="nums font-mono text-base text-ink">
+              {trace.totalDurationMs.toFixed(1)} ms
+            </span>
+          </CardTitle>
+        )}
         <CardDescription>
           {trace
             ? `${sortedSpans.length} spans over ${trace.totalDurationMs} ms — sorted by start time`

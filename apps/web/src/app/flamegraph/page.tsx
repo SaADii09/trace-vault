@@ -107,9 +107,13 @@ export default function FlamegraphPage() {
         </p>
       </header>
 
-      {/* The flamegraph is the artefact: it takes the wider rail. */}
+      {/* The flamegraph is the artefact: it takes the wider rail. Both rails
+          carry min-w-0 so a wide ledger table scrolls INSIDE its card
+          instead of blowing out the grid item's min-content width (the
+          classic grid min-width:auto blowout that overflowed the
+          document at 768px). */}
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <section aria-labelledby="trace-list-heading">
+        <section aria-labelledby="trace-list-heading" className="min-w-0">
           <h2
             id="trace-list-heading"
             className="text-xs font-semibold uppercase tracking-wide text-ink-500"
@@ -121,7 +125,7 @@ export default function FlamegraphPage() {
           </div>
         </section>
 
-        <section aria-labelledby="trace-detail-heading" className="space-y-4">
+        <section aria-labelledby="trace-detail-heading" className="min-w-0 space-y-4">
           <h2
             id="trace-detail-heading"
             className="text-xs font-semibold uppercase tracking-wide text-ink-500"

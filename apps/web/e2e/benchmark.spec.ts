@@ -17,11 +17,27 @@ test.describe("benchmark page", () => {
     const python = results.results.python.by_qps[50];
     const fmt = (micros: number) => `${(micros / 1000).toFixed(2)} ms`;
 
-    await expect(page.getByText("Rust p50 overhead")).toBeVisible();
-    await expect(page.getByText(fmt(rust.overhead_us.p50_us))).toBeVisible();
-    await expect(page.getByText(fmt(rust.overhead_us.p99_us))).toBeVisible();
-    await expect(page.getByText(fmt(python.overhead_us.p50_us))).toBeVisible();
-    await expect(page.getByText(fmt(python.overhead_us.p99_us))).toBeVisible();
+    // The focal hierarchy groups the metrics per engine (Rust (axum) /
+    // Python (FastAPI) sections), so the shared labels ("p50 overhead")
+    // are asserted inside their own section — an unscoped locator is
+    // ambiguous by design.
+    const rustSection = page.getByRole("region", { name: "Rust (axum)" });
+    const pythonSection = page.getByRole("region", { name: "Python (FastAPI)" });
+
+    await expect(rustSection.getByText("p50 overhead")).toBeVisible();
+    await expect(
+      rustSection.getByText(fmt(rust.overhead_us.p50_us)),
+    ).toBeVisible();
+    await expect(
+      rustSection.getByText(fmt(rust.overhead_us.p99_us)),
+    ).toBeVisible();
+    await expect(pythonSection.getByText("p50 overhead")).toBeVisible();
+    await expect(
+      pythonSection.getByText(fmt(python.overhead_us.p50_us)),
+    ).toBeVisible();
+    await expect(
+      pythonSection.getByText(fmt(python.overhead_us.p99_us)),
+    ).toBeVisible();
 
     // Chart with the percentile selector renders.
     const selector = page.getByRole("combobox", { name: "Percentile" });
