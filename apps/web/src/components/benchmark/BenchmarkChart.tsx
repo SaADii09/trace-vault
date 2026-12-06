@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 
 import {
   Bar,
@@ -248,9 +248,15 @@ function rssAt(
   };
 }
 
-/** Resident-set-size comparison table across QPS levels (MiB). */
+/** Resident-set-size comparison across QPS levels (MiB), grouped per engine.
+ *  Engine-grouped 3-column ledgers fit a 375px viewport with zero scroll —
+ *  the earlier single 5-column table forced a cut-off last column. */
 export function RssComparisonTable({ results }: RssComparisonTableProps) {
   const qpsLevels = results.benchmark_config.qps_levels;
+  const engines: { key: "rust" | "python"; label: string }[] = [
+    { key: "rust", label: "Rust (axum)" },
+    { key: "python", label: "Python (FastAPI)" },
+  ];
   return (
     <Card>
       <CardHeader>
@@ -260,42 +266,36 @@ export function RssComparisonTable({ results }: RssComparisonTableProps) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {/* Contained scroll: wide ledger rows scroll inside the card,
-            never the document. */}
-        <Table className="min-w-[34rem]">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="whitespace-nowrap">QPS</TableHead>
-              <TableHead className="whitespace-nowrap text-right">Rust idle</TableHead>
-              <TableHead className="whitespace-nowrap text-right">Rust loaded</TableHead>
-              <TableHead className="whitespace-nowrap text-right">Python idle</TableHead>
-              <TableHead className="whitespace-nowrap text-right">Python loaded</TableHead>
-            </TableRow>
-          </TableHeader>
+        <Table>
           <TableBody>
-            {qpsLevels.map((qps) => {
-              const rust = rssAt(results, "rust", qps);
-              const python = rssAt(results, "python", qps);
-              return (
-                <TableRow key={qps}>
-                  <TableCell className="whitespace-nowrap font-medium text-ink">
-                    {qps}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right font-mono">
-                    {rust.idle.toFixed(1)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right font-mono">
-                    {rust.loaded.toFixed(1)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right font-mono">
-                    {python.idle.toFixed(1)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right font-mono">
-                    {python.loaded.toFixed(1)}
+            {engines.map((engine) => (
+              <Fragment key={engine.key}>
+                <TableRow className="bg-paper-sunken/60">
+                  <TableCell
+                    colSpan={3}
+                    className="font-medium text-ink"
+                  >
+                    {engine.label}
                   </TableCell>
                 </TableRow>
-              );
-            })}
+                {qpsLevels.map((qps) => {
+                  const group = rssAt(results, engine.key, qps);
+                  return (
+                    <TableRow key={`${engine.key}-${qps}`}>
+                      <TableCell className="whitespace-nowrap text-ink-500">
+                        {qps} QPS
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-mono text-ink-700">
+                        {group.idle.toFixed(1)} idle
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-mono text-ink-700">
+                        {group.loaded.toFixed(1)} loaded
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </Fragment>
+            ))}
           </TableBody>
         </Table>
       </CardContent>

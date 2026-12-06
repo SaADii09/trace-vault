@@ -47,15 +47,21 @@ test.describe("benchmark page", () => {
       page.getByText(/Proxy-added latency \(ms, lower is better\)/),
     ).toBeVisible();
 
-    // RSS table: one row per measured QPS level.
+    // RSS table: engine-grouped ledgers — one group row plus one row per
+    // measured QPS level, per engine (so every QPS level appears twice).
     const rssRows = page
       .locator("table")
-      .filter({ hasText: "Rust idle" })
+      .filter({ hasText: "Rust (axum)" })
       .locator("tbody tr");
-    await expect(rssRows).toHaveCount(results.benchmark_config.qps_levels.length);
-    await expect(rssRows.first()).toContainText(
-      String(results.benchmark_config.qps_levels[0]),
+    await expect(rssRows).toHaveCount(
+      results.benchmark_config.qps_levels.length * 2 + 2,
     );
+    await expect(rssRows.first()).toContainText("Rust (axum)");
+    await expect(
+      rssRows.filter({
+        hasText: `${results.benchmark_config.qps_levels[0]} QPS`,
+      }),
+    ).toHaveCount(2);
 
     // Raw artifact link points at the committed file on GitHub.
     await expect(

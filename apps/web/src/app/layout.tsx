@@ -75,9 +75,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             aria-label="TraceVault surfaces"
             className="border-t border-hairline bg-paper"
           >
-            {/* Contained scroll: five surfaces never overflow the document
-                on a 375px phone — the strip scrolls inside itself. */}
-            <ul className="mx-auto flex max-w-vault gap-1 overflow-x-auto px-4 text-sm whitespace-nowrap">
+            {/* Wrap, never clip: five surfaces stack onto a second row on a
+                375px phone instead of scrolling out of sight. */}
+            <ul className="mx-auto flex max-w-vault flex-wrap gap-x-1 px-4 text-sm">
               {surfaceNav.map((item) => (
                 <li key={item.href}>
                   <Link
