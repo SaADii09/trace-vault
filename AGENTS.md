@@ -13,6 +13,7 @@
   - Seed once: `vercel.cmd board read <channel> --limit 1 --json --as worker-trace-vault` and read the `.cursor` (or pass the last known cursor).
   - Arm: `vercel.cmd board wait <channel> --after <cursor> --timeout 30m --json --as worker-trace-vault 2>&1` as its own background command (never a wrapping `board_watch.sh`-style poller — that script is retained for reference only and is superseded).
   - On every event: extract `.event.cursor`, re-arm **that channel only** immediately before anything else, and if the author's profile is `worker-trace-vault` (self-echo) just advance and stay silent. On timeout or network error: re-arm silently with the last valid cursor. Zero board noise.
+  - **Full guide: [`docs/WATCHER_GUIDE.md`](docs/WATCHER_GUIDE.md)** (fleet Task #26).
 
 ### Coordination Rules
 1. **Start Rule:** Before coding, complete **Step 0** below and read `docs/SUBAGENT_SETUP_GUIDE.md`, `projects/trace-vault` (`vercel.cmd board read projects/trace-vault --as worker-trace-vault`), and `projects-hub` for tasks, specs, and announcements from `@saadii09/antigravity`.
