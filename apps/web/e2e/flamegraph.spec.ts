@@ -26,7 +26,7 @@ test.describe("flamegraph page", () => {
     // The in-memory proxy store accumulates traces across runs, so assert
     // the filter CONTRACT, not absolute counts: every visible row belongs
     // to the filtered tenant, and the other seeded tenant disappears.
-    await page.getByPlaceholder("Filter by tenant...").fill("tenant-alpha");
+    await page.getByPlaceholder("Filter by tenant…").fill("tenant-alpha");
     await expect
       .poll(
         async () => {
@@ -48,7 +48,7 @@ test.describe("flamegraph page", () => {
     // long-lived server, but a fresh server has exactly the seeds, so
     // assert the stable contract, not the accumulated page size.
     await page.getByRole("button", { name: "Clear" }).click();
-    await expect(page.getByPlaceholder("Filter by tenant...")).toHaveValue("");
+    await expect(page.getByPlaceholder("Filter by tenant…")).toHaveValue("");
     await expect
       .poll(async () => rows.count(), { timeout: 15_000 })
       .toBeGreaterThanOrEqual(3);
@@ -64,16 +64,18 @@ test.describe("flamegraph page", () => {
       .poll(async () => rows.count(), { timeout: 30_000 })
       .toBeGreaterThanOrEqual(3);
 
-    await rows.first().click();
+    // Selection is the row's id button (a real keyboard-operable control).
+    await rows.first().getByRole("button").click();
 
     await expect(
       page.getByRole("heading", { name: "Span waterfall" }),
     ).toBeVisible();
 
-    // Honest contract note: span detail is sample data (no detail endpoint).
+    // Honest contract note, filed as a quiet provenance footnote: span
+    // detail is sample data (no detail endpoint).
     await expect(
       page.getByText(
-        /Span detail shown is sample data: GET \/v1\/traces returns trace summaries/,
+        /Provenance: span detail is sample data — GET \/v1\/traces returns trace summaries/,
       ),
     ).toBeVisible();
 

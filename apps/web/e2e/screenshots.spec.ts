@@ -58,7 +58,7 @@ test.describe.serial("UI screenshots", () => {
     await expect
       .poll(async () => rows.count(), { timeout: 30_000 })
       .toBeGreaterThanOrEqual(3);
-    await rows.first().click();
+    await rows.first().getByRole("button").click();
     await expect(
       page.getByRole("button", { name: /policy_scan span/ }),
     ).toBeVisible();

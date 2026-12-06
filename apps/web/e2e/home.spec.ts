@@ -4,12 +4,26 @@ import { expect, test } from "@playwright/test";
  * Journey A — home page renders and the primary navigation works.
  */
 test.describe("home page", () => {
-  test("renders the shell, nav, and footer", async ({ page }) => {
+  test("renders the shell, portfolio frame, nav, and footer", async ({
+    page,
+  }) => {
     await page.goto("/");
 
     await expect(page).toHaveTitle(/TraceVault/);
 
-    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    // Shared portfolio frame (identical across the five fleet apps).
+    await expect(
+      page.getByRole("link", { name: "SAAD AHMAD" }),
+    ).toBeVisible();
+    const portfolioNav = page.getByRole("navigation", { name: "Portfolio" });
+    for (const label of ["Work", "Resume", "Contact"]) {
+      await expect(
+        portfolioNav.getByRole("link", { name: label }),
+      ).toBeVisible();
+    }
+
+    // Bespoke interior: the app's own surfaces.
+    const nav = page.getByRole("navigation", { name: "TraceVault surfaces" });
     for (const label of [
       "Home",
       "Flamegraph",
@@ -21,7 +35,9 @@ test.describe("home page", () => {
     }
 
     await expect(
-      page.getByText(/Rust policy proxy, Python trajectory replay/),
+      page.getByText(
+        /deterministic tracing, replay, and policy enforcement for tool-calling LLM agents/i,
+      ),
     ).toBeVisible();
   });
 
@@ -54,7 +70,7 @@ test.describe("home page", () => {
     await page.goto("/");
     for (const route of routes) {
       await page
-        .getByRole("navigation", { name: "Main navigation" })
+        .getByRole("navigation", { name: "TraceVault surfaces" })
         .getByRole("link", { name: route.link })
         .click();
       await expect(page).toHaveURL(new RegExp(`${route.path}$`));

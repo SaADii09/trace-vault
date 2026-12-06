@@ -69,10 +69,10 @@ test.describe("cold-start warm-up banner", () => {
     await expect(banner).toBeHidden();
 
     // Still hidden after client-side navigation (sessionStorage persists).
-    // Scope to the main nav: the home page also links to the benchmark
-    // page from its feature cards.
+    // Scope to the surface nav: the home page also links to the benchmark
+    // page from its ledger index.
     await page
-      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("navigation", { name: "TraceVault surfaces" })
       .getByRole("link", { name: "Benchmark" })
       .click();
     await expect(page).toHaveURL(/\/benchmark$/);
