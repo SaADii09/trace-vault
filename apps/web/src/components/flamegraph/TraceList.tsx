@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { cn } from "@/lib/utils";
 import { TraceRecord, TracesListResponse } from "@/types";
 import { fetchTracesPaginated } from "@/lib/api";
 import { Badge } from "@/components/ui/Badge";
+import { Button, buttonClasses } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 interface TraceListProps {
   onSelect: (traceId: string) => void;
@@ -39,26 +40,35 @@ function TraceRow({
   const secretMatches = trace.tracevault_meta.secret_matches_redacted;
 
   return (
-    <tr
-      className={cn(
-        "hover:bg-slate-50 transition-colors",
-        "cursor-pointer",
-      )}
-      onClick={() => onSelect(trace.id)}
-    >
-      <td className="p-3 align-middle text-slate-700 font-medium">
-        {trace.id}
+    <tr className="border-b border-hairline transition-colors last:border-b-0 hover:bg-teal-50/50">
+      {/* The trace id is the row's keyboard-operable control — a real button
+          inside the first cell, so tab users can select without a mouse. */}
+      <td className="p-3 align-middle">
+        <button
+          type="button"
+          onClick={() => onSelect(trace.id)}
+          className="id-chip max-w-[16rem] truncate text-left transition-colors hover:border-teal-300 hover:text-teal-700"
+          title={`Select trace ${trace.id}`}
+        >
+          {trace.id}
+        </button>
       </td>
-      <td className="p-3 align-middle text-slate-600">{trace.kind}</td>
-      <td className="p-3 align-middle text-slate-600">{trace.summary}</td>
-      <td className="p-3 align-middle text-slate-500 text-xs">
+      <td className="p-3 align-middle text-ink-700">{trace.kind}</td>
+      <td className="max-w-[18rem] truncate p-3 align-middle text-ink-500">
+        {trace.summary}
+      </td>
+      <td className="nums whitespace-nowrap p-3 align-middle font-mono text-xs text-ink-500">
         {formatCreatedAt(trace.created_at)}
       </td>
-      <td className="p-3 align-middle text-slate-600">{trace.tenant}</td>
       <td className="p-3 align-middle">
-        <span className="font-mono text-xs">{costMicrocents}µc</span>
+        <Badge variant="neutral" size="sm">
+          {trace.tenant}
+        </Badge>
+      </td>
+      <td className="nums whitespace-nowrap p-3 align-middle font-mono text-xs text-ink-700">
+        {costMicrocents}µc
         {secretMatches > 0 && (
-          <Badge variant="danger" size="sm">
+          <Badge variant="danger" size="sm" className="ml-2">
             {secretMatches}+ redacted
           </Badge>
         )}
@@ -139,26 +149,49 @@ export function TraceList({
       <TraceRow key={trace.id} trace={trace} onSelect={onSelect} />
     ));
   } else if (loading) {
-    // Skeleton rows during initial load
-    tableRows = [...Array(6)].map((_, _i) => (
-      <tr key={_i} className="hover:bg-transparent transition-colors">
-        <td className="p-3 align-middle text-slate-700 font-medium" />
-        <td className="p-3 align-middle text-slate-600" />
-        <td className="p-3 align-middle text-slate-600" />
-        <td className="p-3 align-middle text-slate-500 text-xs" />
-        <td className="p-3 align-middle text-slate-600" />
-        <td className="p-3 align-middle" />
+    // Skeleton rows during initial load — the ledger's loading receipt.
+    tableRows = [...Array(6)].map((_, i) => (
+      <tr key={i} className="border-b border-hairline last:border-b-0">
+        <td className="p-3">
+          <div className="h-6 w-32 animate-pulse rounded-control bg-paper-sunken" />
+        </td>
+        <td className="p-3">
+          <div className="h-4 w-16 animate-pulse rounded-control bg-paper-sunken" />
+        </td>
+        <td className="p-3">
+          <div className="h-4 w-40 animate-pulse rounded-control bg-paper-sunken" />
+        </td>
+        <td className="p-3">
+          <div className="h-4 w-24 animate-pulse rounded-control bg-paper-sunken" />
+        </td>
+        <td className="p-3">
+          <div className="h-6 w-20 animate-pulse rounded-control bg-paper-sunken" />
+        </td>
+        <td className="p-3">
+          <div className="h-4 w-12 animate-pulse rounded-control bg-paper-sunken" />
+        </td>
       </tr>
     ));
   } else {
-    // Empty state - no traces and not loading
+    // Empty state — a dead end gets a way out.
     tableRows = (
       <tr>
-        <td colSpan={6} className="p-6 text-center text-slate-500">
-          {tenantFilter !== undefined ? "No traces for this tenant" : "No traces found"}{" "}
-          <span className="font-medium" onClick={handleClearFilter}>
-            clear filter
-          </span>
+        <td colSpan={6} className="p-10">
+          <div className="mx-auto flex max-w-sm flex-col items-center gap-3 text-center">
+            <p className="font-display text-base font-semibold text-ink">
+              No traces in the vault
+            </p>
+            <p className="text-sm leading-relaxed text-ink-500">
+              {tenantFilter !== undefined
+                ? `Nothing filed under tenant "${tenantFilter}". Clear the filter to see every trace.`
+                : "Send a request through the policy proxy and its receipt will appear here."}
+            </p>
+            {tenantFilter !== undefined && (
+              <Button variant="secondary" size="sm" onClick={handleClearFilter}>
+                Clear filter
+              </Button>
+            )}
+          </div>
         </td>
       </tr>
     );
@@ -167,18 +200,11 @@ export function TraceList({
   // Compute load more button
   let loadMoreBtn: React.ReactNode | null;
   if (hasMore && !loading && !isLoadingMore) {
-    const label = cursor ? "Load more" : "No more traces";
     loadMoreBtn = (
-      <div className="p-3 text-center">
-        <button
-          className={cn(
-            "rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50",
-            "cursor-pointer",
-          )}
-          onClick={loadMore}
-        >
-          {label}
-        </button>
+      <div className="pt-2 text-center">
+        <Button variant="secondary" size="sm" onClick={loadMore}>
+          Load more
+        </Button>
       </div>
     );
   } else {
@@ -188,44 +214,53 @@ export function TraceList({
   return (
     <div className="space-y-4">
       {/* Filter form */}
-      <div className="rounded-lg border border-slate-200 p-4">
-        <div className="flex flex-col sm:flex-row gap-2">
-          <div className="flex-1">
-            <input
-              type="text"
-              placeholder="Filter by tenant..."
-              value={tenantFilter ?? ""}
-              onChange={(e) => {
-                const val = (e.target as HTMLInputElement).value.trim();
-                setTenantFilter(val ? val : undefined);
-              }}
-            />
-          </div>
-          <button
-            onClick={handleClearFilter}
-            className={cn(
-              "rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-50",
-              "hover:text-slate-900",
-            )}
-          >
-            Clear
-          </button>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex-1">
+          <Input
+            type="text"
+            aria-label="Filter by tenant"
+            placeholder="Filter by tenant…"
+            value={tenantFilter ?? ""}
+            onChange={(e) => {
+              const val = (e.target as HTMLInputElement).value.trim();
+              setTenantFilter(val ? val : undefined);
+            }}
+          />
         </div>
+        <Button variant="secondary" onClick={handleClearFilter}>
+          Clear
+        </Button>
       </div>
 
-      {/* Traces table */}
-      <div className="overflow-hidden rounded-lg border border-slate-200">
-        <table className="min-w-full">
-          <tbody>{tableRows}</tbody>
-        </table>
+      {/* Traces table — wide on purpose, but it scrolls INSIDE the card,
+          never the document. */}
+      <div className="overflow-hidden rounded-surface border border-hairline bg-paper-raised shadow-lift">
+        <div className="overflow-x-auto">
+          <table className="nums min-w-full text-sm">
+            <thead>
+              <tr className="border-b border-hairline text-left text-xs uppercase tracking-wide text-ink-500">
+                <th className="px-3 py-2 font-medium">Trace</th>
+                <th className="px-3 py-2 font-medium">Kind</th>
+                <th className="px-3 py-2 font-medium">Summary</th>
+                <th className="px-3 py-2 font-medium">Created</th>
+                <th className="px-3 py-2 font-medium">Tenant</th>
+                <th className="px-3 py-2 font-medium">Cost</th>
+              </tr>
+            </thead>
+            <tbody>{tableRows}</tbody>
+          </table>
+        </div>
       </div>
 
       {/* Error banner (outside table) */}
       {error && (
-        <div className="p-3 rounded bg-red-100 text-red-800 text-sm mb-4">
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-control border border-verdict-deny/30 bg-verdict-deny/10 p-3 text-sm text-verdict-deny"
+        >
           <span className="font-medium">{error}</span>
           <button
-            className="ml-2 text-blue-600 underline underline-offset-2 cursor-pointer"
+            className={buttonClasses("ghost", "sm", "text-verdict-deny underline underline-offset-2")}
             onClick={() => {
               setError(null);
               loadTraces(tenantFilter ?? undefined, cursor);

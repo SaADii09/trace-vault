@@ -93,61 +93,63 @@ export default function FlamegraphPage() {
   const [selectedTraceId, setSelectedTraceId] = useState<string | null>(null);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-10">
-      <header>
-        <h1 className="text-3xl font-bold text-slate-900">
+    <div className="mx-auto max-w-vault px-4 py-10">
+      <header className="max-w-2xl">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-teal-600">
+          The hero artefact
+        </p>
+        <h1 className="mt-3 font-display text-display-md font-semibold text-ink">
           Trace Flamegraph Timeline
         </h1>
-        <p className="mt-2 text-slate-600">
+        <p className="mt-3 leading-relaxed text-ink-500">
           Live trace summaries from the proxy trace store (GET /v1/traces);
           select a trace to render its span waterfall.
         </p>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* The flamegraph is the artefact: it takes the wider rail. */}
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section aria-labelledby="trace-list-heading">
-          <h2 id="trace-list-heading" className="sr-only">
-            Trace list
+          <h2
+            id="trace-list-heading"
+            className="text-xs font-semibold uppercase tracking-wide text-ink-500"
+          >
+            Trace ledger
           </h2>
-          <TraceList onSelect={setSelectedTraceId} />
+          <div className="mt-3">
+            <TraceList onSelect={setSelectedTraceId} />
+          </div>
         </section>
 
         <section aria-labelledby="trace-detail-heading" className="space-y-4">
-          <div>
-            <h2
-              id="trace-detail-heading"
-              className="text-lg font-semibold text-slate-900"
-            >
-              Span waterfall
-            </h2>
-            {selectedTraceId && (
-              <p className="mt-1 text-sm text-slate-500">
-                Selected trace{" "}
-                <span className="font-mono text-slate-700">
-                  {selectedTraceId}
-                </span>
-              </p>
-            )}
-          </div>
+          <h2
+            id="trace-detail-heading"
+            className="text-xs font-semibold uppercase tracking-wide text-ink-500"
+          >
+            Span waterfall
+          </h2>
+          {selectedTraceId && (
+            <p className="nums text-sm text-ink-500">
+              Selected trace{" "}
+              <span className="id-chip ml-1">{selectedTraceId}</span>
+            </p>
+          )}
 
           {selectedTraceId ? (
-            <>
-              <p
-                className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800"
-                role="note"
-              >
-                Span detail shown is sample data: GET /v1/traces returns trace
-                summaries (with tracevault_meta) only — a span-detail endpoint
-                is not part of the proxy contract yet. The trace list on the
-                left is live.
-              </p>
-              <FlamegraphView trace={SAMPLE_TRACE} />
-            </>
+            <FlamegraphView trace={SAMPLE_TRACE} />
           ) : (
             <FlamegraphView trace={null} />
           )}
         </section>
       </div>
+
+      {/* Provenance, filed quietly at the foot of the page — the artefact
+          itself never carries a warning banner. */}
+      <p className="mt-8 border-t border-hairline pt-4 text-xs leading-relaxed text-ink-500">
+        Provenance: span detail is sample data — GET /v1/traces returns trace
+        summaries (with tracevault_meta) only; a span-detail endpoint is not
+        part of the proxy contract yet. The trace ledger above is live.
+      </p>
     </div>
   );
 }

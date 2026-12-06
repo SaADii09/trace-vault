@@ -70,39 +70,46 @@ export function FlamegraphView({ trace, onSelectSpan }: FlamegraphViewProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
+        <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {trace ? (
             <>
-              Trace <span className="font-mono text-slate-500">{trace.id}</span>{" "}
-              — tenant{" "}
-              <span className="font-mono text-slate-500">
+              <span className="font-mono id-chip">{trace.id}</span>
+              <span className="text-ink-500">tenant</span>
+              <span className="font-mono text-base text-ink-700">
                 {trace.tenantId}
-              </span>{" "}
-              — model{" "}
-              <span className="font-mono text-slate-500">{trace.model}</span>{" "}
-              — total duration{" "}
-              <span className="font-mono text-slate-500">
+              </span>
+              <span className="text-ink-500">model</span>
+              <span className="font-mono text-base text-ink-700">
+                {trace.model}
+              </span>
+              <span className="text-ink-500">total</span>
+              <span className="nums font-mono text-base text-ink">
                 {trace.totalDurationMs.toFixed(1)} ms
               </span>
             </>
           ) : (
-            "No trace selected"
+            "Span waterfall"
           )}
         </CardTitle>
         <CardDescription>
           {trace
-            ? `${sortedSpans.length} spans over ${
-                trace.totalDurationMs
-              } ms — sorted by start time`
+            ? `${sortedSpans.length} spans over ${trace.totalDurationMs} ms — sorted by start time`
             : "Select a trace to render its span waterfall."}
         </CardDescription>
       </CardHeader>
 
       <CardContent>
-        {/* Skeleton when no trace */}
+        {/* Skeleton / empty state when no trace: a labelled path forward,
+            never raw placeholder text. */}
         {!trace && (
-          <div className="h-64 rounded-md border border-slate-200 p-4 text-sm text-slate-500">
-            Flamegraph placeholder — no trace loaded.
+          <div className="flex h-64 flex-col items-center justify-center gap-2 rounded-surface border border-dashed border-hairline-strong bg-paper p-6 text-center">
+            <p className="font-display text-base font-semibold text-ink">
+              No trace selected
+            </p>
+            <p className="max-w-xs text-sm leading-relaxed text-ink-500">
+              Pick a trace from the ledger to render its span waterfall —
+              every bar is one audited span, scaled against the trace total.
+            </p>
           </div>
         )}
 
@@ -123,26 +130,29 @@ export function FlamegraphView({ trace, onSelectSpan }: FlamegraphViewProps) {
 
         {/* Tool calls (trace level; arguments/result formatted) */}
         {trace && trace.toolCalls.length > 0 && (
-          <details className="mt-4 rounded border border-slate-200 bg-slate-50">
-            <summary className="cursor-pointer px-3 py-2 font-medium text-slate-700">
+          <details className="mt-4 rounded-surface border border-hairline bg-paper">
+            <summary className="cursor-pointer px-4 py-2.5 font-medium text-ink-700 transition-colors hover:text-teal-700">
               Tool calls ({trace.toolCalls.length})
             </summary>
-            <div className="space-y-2 p-3 text-xs text-slate-500">
+            <div className="space-y-2 border-t border-hairline p-3 text-xs text-ink-500">
               {trace.toolCalls.map((tc) => (
-                <div key={tc.id} className="rounded bg-slate-100 p-2">
-                  <div className="font-medium text-slate-600">
+                <div
+                  key={tc.id}
+                  className="rounded-control border border-hairline bg-paper-raised p-3"
+                >
+                  <div className="nums font-medium text-ink-700">
                     {tc.name} — {tc.durationMs} ms
                   </div>
-                  <div className="mt-1 break-all">
-                    <strong>arguments:</strong>
-                    <pre className="mt-1 whitespace-pre-wrap">
+                  <div className="mt-2 break-all">
+                    <strong className="text-ink-500">arguments:</strong>
+                    <pre className="mt-1 whitespace-pre-wrap font-mono">
                       {tc.argumentsJson}
                     </pre>
                   </div>
                   {tc.resultJson ? (
-                    <div className="mt-1 break-all">
-                      <strong>result:</strong>
-                      <pre className="mt-1 whitespace-pre-wrap">
+                    <div className="mt-2 break-all">
+                      <strong className="text-ink-500">result:</strong>
+                      <pre className="mt-1 whitespace-pre-wrap font-mono">
                         {tc.resultJson}
                       </pre>
                     </div>

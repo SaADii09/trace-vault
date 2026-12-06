@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { Trace } from "@/types";
 
@@ -21,7 +21,7 @@ export interface TraceDetailDrawerProps {
  * detail endpoint, so the span/tool-call domain model (`Trace`) is
  * UI-side data supplied by the caller.
  *
- * Keyboard accessible: Escape closes the drawer.
+ * Keyboard accessible: Escape closes the drawer; focus moves in on open.
  */
 export function TraceDetailDrawer({
   selectedId,
@@ -29,6 +29,7 @@ export function TraceDetailDrawer({
   onClose,
 }: TraceDetailDrawerProps) {
   const [open, setOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   const span = trace?.spans.find((s) => s.id === selectedId) ?? null;
 
@@ -37,6 +38,12 @@ export function TraceDetailDrawer({
   useEffect(() => {
     setOpen(selectedId !== null);
   }, [selectedId]);
+
+  // Move focus into the drawer when it opens (keyboard users must not be
+  // stranded behind the overlay).
+  useEffect(() => {
+    if (open) panelRef.current?.focus();
+  }, [open]);
 
   // Close on Escape key
   useEffect(() => {
@@ -71,65 +78,72 @@ export function TraceDetailDrawer({
   let content: ReactNode;
   if (span && spanJson) {
     content = (
-      <div className="space-y-4">
+      <div className="space-y-5">
         <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-slate-400">
+          <div className="text-xs font-medium uppercase tracking-wide text-ink-500">
             Duration
           </div>
-          <div className="mt-1 text-sm text-slate-700">
+          <div className="nums mt-1 font-mono text-sm text-ink">
             {span.durationMs} ms (starts at {span.startMs} ms)
           </div>
         </div>
         <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-slate-400">
+          <div className="text-xs font-medium uppercase tracking-wide text-ink-500">
             Status
           </div>
           <div
             className={
               span.status === "error"
-                ? "mt-1 text-sm font-medium text-red-600"
-                : "mt-1 text-sm font-medium text-emerald-600"
+                ? "mt-1 font-mono text-sm font-medium text-verdict-deny"
+                : "mt-1 font-mono text-sm font-medium text-verdict-allow"
             }
           >
             {span.status}
           </div>
         </div>
         <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-slate-400">
+          <div className="text-xs font-medium uppercase tracking-wide text-ink-500">
             Span JSON
           </div>
-          <pre className="mt-1 max-h-96 overflow-auto rounded bg-slate-100 p-3 text-xs text-slate-600">
+          {/* The raw receipt, filed on ink: the vault's own surface for
+              unedited machine truth. */}
+          <pre className="mt-2 max-h-96 overflow-auto rounded-control bg-ink p-3 font-mono text-xs leading-relaxed text-paper">
             {spanJson}
           </pre>
         </div>
       </div>
     );
   } else {
-    content = <p className="text-slate-500">No span selected.</p>;
+    content = <p className="text-ink-500">No span selected.</p>;
   }
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/40"
+      className="fixed inset-0 z-50 bg-ink/40 animate-fade-rise"
       onClick={() => {
         setOpen(false);
         onClose();
       }}
     >
       <div
-        className="fixed right-0 top-0 h-screen w-80 max-w-sm border-l border-slate-200 bg-white shadow-2xl"
+        ref={panelRef}
+        tabIndex={-1}
+        className="fixed right-0 top-0 h-screen w-80 max-w-[92vw] overflow-y-auto border-l border-hairline-strong bg-paper-raised shadow-pop outline-none"
         role="dialog"
         aria-modal="true"
         aria-labelledby="drawer-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-          <h3 id="drawer-title" className="text-lg font-semibold text-slate-900">
+        <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
+          <h3
+            id="drawer-title"
+            className="font-display text-lg font-semibold text-ink"
+          >
             {span ? `Span: ${span.name}` : "Trace Details"}
           </h3>
           <button
             type="button"
-            className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-control text-ink-500 transition-colors hover:bg-paper-sunken hover:text-ink"
             onClick={() => {
               setOpen(false);
               onClose();

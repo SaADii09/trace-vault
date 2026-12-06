@@ -44,8 +44,8 @@ export function TimelineRow({
     <button
       type="button"
       className={cn(
-        "flex w-full items-center gap-3 border-b border-slate-100 py-1.5 text-left text-sm last:border-b-0",
-        isSelected ? "bg-indigo-50" : "hover:bg-slate-50",
+        "flex w-full items-center gap-3 border-b border-hairline py-2 text-left text-sm last:border-b-0",
+        isSelected ? "bg-teal-50" : "hover:bg-paper-sunken/60",
       )}
       onClick={() => onSelect?.(span.id)}
       aria-label={`${span.name} span, starts at ${formatMs(
@@ -53,20 +53,20 @@ export function TimelineRow({
       )}, duration ${span.durationMs} milliseconds, status ${span.status}`}
     >
       <span
-        className="w-56 shrink-0 truncate text-slate-700"
+        className="w-56 shrink-0 truncate font-mono text-xs text-ink-700"
         style={{ paddingLeft: `${indent * 12}px` }}
       >
         {span.name}
       </span>
-      <div className="relative h-4 flex-1 rounded bg-slate-100">
+      <div className="relative h-4 flex-1 rounded-full bg-paper-sunken">
         <span
           className={cn(
-            "absolute top-0 h-4 rounded transition-colors",
+            "absolute top-0 h-4 rounded-full transition-colors",
             isSelected
-              ? "bg-indigo-500"
+              ? "bg-teal-600"
               : span.status === "error"
-                ? "bg-red-500"
-                : "bg-slate-500",
+                ? "bg-verdict-deny"
+                : "bg-teal-400",
           )}
           style={{
             left: `${leftPercent}%`,
@@ -75,7 +75,7 @@ export function TimelineRow({
           title={`${span.name} — ${formatMs(span.durationMs)}`}
         />
       </div>
-      <span className="w-20 shrink-0 text-right text-xs text-slate-500">
+      <span className="nums w-20 shrink-0 text-right font-mono text-xs text-ink-500">
         {formatMs(span.durationMs)}
       </span>
     </button>
