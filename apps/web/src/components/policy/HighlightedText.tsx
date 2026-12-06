@@ -29,6 +29,8 @@ export function HighlightedText({ text, terms }: HighlightedTextProps) {
   const pattern = new RegExp(`(${escaped.join("|")})`, "i");
 
   const parts = text.split(pattern);
+  // Matched terms get a subtle deny tint + colored ink + medium weight:
+  // the "matched" affordance stays obvious even without the color channel.
   return (
     <>
       {parts.map((part, index) =>
@@ -37,7 +39,7 @@ export function HighlightedText({ text, terms }: HighlightedTextProps) {
         ) ? (
           <mark
             key={index}
-            className="rounded bg-amber-200 px-0.5 text-slate-900"
+            className="rounded-control bg-verdict-deny/10 px-0.5 font-medium text-verdict-deny"
           >
             {part}
           </mark>

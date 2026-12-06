@@ -55,10 +55,15 @@ export default function PolicyTesterPage() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-10">
-      <header>
-        <h1 className="text-3xl font-bold text-slate-900">Policy Rule Tester</h1>
-        <p className="mt-2 text-slate-600">
+    <div className="mx-auto max-w-vault space-y-8 px-4 py-10">
+      <header className="max-w-3xl">
+        <p className="font-mono text-xs uppercase tracking-widest text-teal-700">
+          Policy engine · live test
+        </p>
+        <h1 className="mt-2 text-display-md font-semibold text-ink">
+          Policy Rule Tester
+        </h1>
+        <p className="mt-3 leading-relaxed text-ink-500">
           Runs a composed JSON-RPC tool call through the proxy&rsquo;s live
           policy engine (POST /v1/mcp/intercept) and shows the verdict with
           the policy reasons — redaction, shell/SQL denylist, and token budget
@@ -73,11 +78,8 @@ export default function PolicyTesterPage() {
         pending={pending}
       />
 
-      <section aria-labelledby="verdict-heading" className="space-y-2">
-        <h2
-          id="verdict-heading"
-          className="text-lg font-semibold text-slate-900"
-        >
+      <section aria-labelledby="verdict-heading" className="space-y-3">
+        <h2 id="verdict-heading" className="text-xl font-semibold text-ink">
           Verdict
         </h2>
         <RuleTestResult

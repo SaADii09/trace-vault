@@ -27,11 +27,21 @@ function traceIdOf(response: McpInterceptResponse): string | null {
   );
 }
 
+/**
+ * The verdict receipt's left rule accent: the focal artefact gets a 4px
+ * rule in its verdict color, so ALLOWED / DENIED reads at a glance.
+ */
+const verdictAccent: Record<string, string> = {
+  DENIED: "border-l-verdict-deny",
+  ALLOWED: "border-l-verdict-allow",
+  PASSTHROUGH: "border-l-hairline-strong",
+};
+
 /** Verdict of one policy test run against the live proxy. */
 export function RuleTestResult({ response, error, pending }: RuleTestResultProps) {
   if (pending) {
     return (
-      <div className="rounded-lg border border-slate-200 p-4 text-sm text-slate-500">
+      <div className="rounded-surface border border-hairline bg-paper-raised p-4 text-sm text-ink-500 shadow-lift">
         Running the tool call through the proxy policy engine…
       </div>
     );
@@ -41,7 +51,7 @@ export function RuleTestResult({ response, error, pending }: RuleTestResultProps
     return (
       <div
         role="alert"
-        className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        className="rounded-surface border border-verdict-deny/30 bg-verdict-deny/10 p-4 text-sm text-verdict-deny"
       >
         <span className="font-medium">Request failed:</span> {error}
       </div>
@@ -50,7 +60,7 @@ export function RuleTestResult({ response, error, pending }: RuleTestResultProps
 
   if (!response) {
     return (
-      <div className="rounded-lg border border-slate-200 p-4 text-sm text-slate-500">
+      <div className="rounded-surface border border-hairline bg-paper-sunken/60 p-4 text-sm text-ink-500">
         No test run yet — compose a tool call and press “Run test”.
       </div>
     );
@@ -73,20 +83,28 @@ export function RuleTestResult({ response, error, pending }: RuleTestResultProps
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-slate-200 p-4">
-      <div className="flex items-center gap-3">
-        <Badge variant={verdict.variant}>{verdict.label}</Badge>
-        <span className="text-sm text-slate-700">{headline}</span>
+    <div
+      className={`overflow-hidden rounded-surface border border-hairline bg-paper-raised shadow-lift ${verdictAccent[verdict.label] ?? "border-l-hairline-strong"}`}
+    >
+      {/* The receipt header: verdict chip + headline. */}
+      <div className="border-b border-hairline p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge variant={verdict.variant} size="lg">
+            {verdict.label}
+          </Badge>
+        </div>
+        <p className="nums mt-2.5 text-sm text-ink-700">{headline}</p>
       </div>
 
-      <div>
-        <div className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      {/* Ledger of matched policy reasons. */}
+      <div className="border-b border-hairline p-4 sm:p-5">
+        <div className="text-xs font-semibold uppercase tracking-wide text-ink-500">
           Reasons
         </div>
         {reasons.length > 0 ? (
-          <ul className="mt-1 list-inside list-disc text-sm text-slate-600">
+          <ul className="mt-2 divide-y divide-hairline text-sm text-ink-700">
             {reasons.map((reason, index) => (
-              <li key={index}>
+              <li key={index} className="py-2 leading-relaxed">
                 <HighlightedText
                   text={reason}
                   terms={["denylist", "budget", "redaction", "secret", "policy"]}
@@ -95,28 +113,30 @@ export function RuleTestResult({ response, error, pending }: RuleTestResultProps
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-ink-500">
             The proxy returned no reasons for this verdict.
           </p>
         )}
       </div>
 
       {traceId && (
-        <div className="text-xs text-slate-500">
-          Correlated trace id:{" "}
-          <span className="font-mono text-slate-700">{traceId}</span> (see
-          the flamegraph page)
+        <div className="border-b border-hairline p-4 text-sm text-ink-500 sm:p-5">
+          Correlated trace id: <span className="id-chip">{traceId}</span>{" "}
+          (see the flamegraph page)
         </div>
       )}
 
-      <details className="rounded bg-slate-50 p-2">
-        <summary className="cursor-pointer text-xs font-medium text-slate-600">
-          Raw JSON-RPC response
-        </summary>
-        <pre className="mt-2 overflow-auto text-xs text-slate-500">
-          {JSON.stringify(response, null, 2)}
-        </pre>
-      </details>
+      {/* Raw response: contained scroll, never page-level overflow. */}
+      <div className="p-4 sm:p-5">
+        <details className="rounded-control border border-hairline bg-paper-sunken/60 px-3 py-2">
+          <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-ink-500 transition-colors hover:text-ink">
+            Raw JSON-RPC response
+          </summary>
+          <pre className="mt-2 max-h-96 overflow-auto font-mono text-xs leading-relaxed text-ink-700">
+            {JSON.stringify(response, null, 2)}
+          </pre>
+        </details>
+      </div>
     </div>
   );
 }

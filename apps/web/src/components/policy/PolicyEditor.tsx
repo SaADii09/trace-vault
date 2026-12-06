@@ -11,6 +11,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 export interface PolicyEditorProps {
   /** Live policy introspection (GET /v1/policies), null while loading. */
@@ -29,6 +31,12 @@ export interface PolicyEditorProps {
 
 const DEFAULT_METHOD = "tools/call";
 const DEFAULT_TENANT = "default";
+// The default sample is the LIVE POLICY CONTRACT, not placeholder copy:
+// the E2E journey (e2e/policy-tester.spec.ts) asserts the default run is
+// DENIED with reason "sql denylist: sql-drop-table (DROP TABLE statement)"
+// and JSON-RPC error -32603, and the page's demonstration is exactly that
+// — a denylisted tool call meeting the real engine. Edit the params to see
+// other verdicts; do not soften this payload.
 const DEFAULT_PARAMS = JSON.stringify(
   {
     name: "web_search",
@@ -86,27 +94,29 @@ export function PolicyEditor({
             themselves are not exposed by the proxy.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3 text-sm">
+        <CardContent>
           {policiesError ? (
             <div
               role="alert"
-              className="rounded border border-red-200 bg-red-50 p-3 text-red-800"
+              className="rounded-control border border-verdict-deny/30 bg-verdict-deny/10 p-3 text-sm text-verdict-deny"
             >
               <span className="font-medium">Failed to load policies:</span>{" "}
               {policiesError}
             </div>
           ) : !policies ? (
-            <p className="text-slate-500">Loading policy engine state…</p>
+            <p className="text-sm text-ink-500">
+              Loading policy engine state…
+            </p>
           ) : (
-            <dl className="space-y-2">
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Build step</dt>
-                <dd className="font-mono text-slate-700">{policies.step}</dd>
+            <dl className="divide-y divide-hairline text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                <dt className="text-ink-500">Build step</dt>
+                <dd className="id-chip">{policies.step}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Scanner patterns</dt>
-                <dd className="text-slate-700">
-                  {policies.redaction.scanner_patterns}{" "}
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                <dt className="text-ink-500">Scanner patterns</dt>
+                <dd className="nums flex items-center gap-2 font-mono text-ink-700">
+                  {policies.redaction.scanner_patterns}
                   {policies.redaction.entropy_enabled ? (
                     <Badge variant="positive" size="sm">
                       entropy on
@@ -118,24 +128,24 @@ export function PolicyEditor({
                   )}
                 </dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Denylist rules</dt>
-                <dd className="text-slate-700">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                <dt className="text-ink-500">Denylist rules</dt>
+                <dd className="nums font-mono text-ink-700">
                   shell {policies.denylist.shell_rules} · sql{" "}
                   {policies.denylist.sql_rules} · tool-call{" "}
                   {policies.denylist.tool_call_rules}
                 </dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Tenant budget</dt>
-                <dd className="text-slate-700">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                <dt className="text-ink-500">Tenant budget</dt>
+                <dd className="nums font-mono text-ink-700">
                   {policies.budget.default_tenant_consumed_microcents} /{" "}
                   {policies.budget.limit_microcents} µc consumed
                 </dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-slate-500">Trace store</dt>
-                <dd className="text-slate-700">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                <dt className="text-ink-500">Trace store</dt>
+                <dd>
                   <Badge variant="neutral" size="sm">
                     {policies.trace_store.backend}
                   </Badge>
@@ -159,50 +169,46 @@ export function PolicyEditor({
           <form className="space-y-4" onSubmit={handleSubmit}>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">
+                <span className="font-medium text-ink-700">
                   JSON-RPC method
                 </span>
-                <input
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                <Input
+                  className="mt-1.5"
                   value={method}
                   onChange={(e) => setMethod(e.target.value)}
+                  spellCheck={false}
                 />
               </label>
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">Tenant</span>
-                <input
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                <span className="font-medium text-ink-700">Tenant</span>
+                <Input
+                  className="mt-1.5 font-mono"
                   value={tenant}
                   onChange={(e) => setTenant(e.target.value)}
                   placeholder="default"
+                  spellCheck={false}
                 />
               </label>
             </div>
 
             <label className="block text-sm">
-              <span className="font-medium text-slate-700">
-                Params (JSON)
-              </span>
+              <span className="font-medium text-ink-700">Params (JSON)</span>
               <textarea
-                className="mt-1 h-40 w-full rounded-md border border-slate-300 p-3 font-mono text-xs"
+                className="mt-1.5 h-40 w-full resize-y rounded-control border border-hairline-strong bg-paper-raised p-3 font-mono text-xs leading-relaxed text-ink placeholder:text-ink-500/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                 value={paramsText}
                 onChange={(e) => setParamsText(e.target.value)}
                 spellCheck={false}
               />
             </label>
             {paramsError && (
-              <p role="alert" className="text-sm text-red-700">
+              <p role="alert" className="text-sm text-verdict-deny">
                 {paramsError}
               </p>
             )}
 
-            <button
-              type="submit"
-              disabled={pending}
-              className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
+            <Button type="submit" disabled={pending}>
               {pending ? "Running…" : "Run test"}
-            </button>
+            </Button>
           </form>
         </CardContent>
       </Card>
