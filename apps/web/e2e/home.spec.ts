@@ -63,7 +63,7 @@ test.describe("home page", () => {
       {
         link: "Cold-Start",
         path: "/cold-start",
-        heading: /Free-Tier Cold-Start Warm-Up/,
+        heading: /Free-tier cold-start warm-up/,
       },
     ];
 

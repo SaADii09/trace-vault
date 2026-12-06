@@ -36,7 +36,7 @@ test.describe.serial("UI screenshots", () => {
   test("02 cold-start explainer page", async ({ page }) => {
     await page.goto("/cold-start");
     await expect(
-      page.getByRole("heading", { name: /Free-Tier Cold-Start Warm-Up Banner/ }),
+      page.getByRole("heading", { name: /Free-tier cold-start warm-up/ }),
     ).toBeVisible();
     await page.screenshot({ path: shot("02-cold-start-page.png"), fullPage: true });
   });

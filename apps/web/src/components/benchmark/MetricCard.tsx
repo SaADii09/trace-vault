@@ -1,7 +1,4 @@
-import {
-  Card,
-  CardContent,
-} from "@/components/ui/Card";
+import { Card, CardContent } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
 
 export type MetricCardTone = "default" | "positive" | "warning";
@@ -13,10 +10,12 @@ export interface MetricCardProps {
   tone?: MetricCardTone;
 }
 
+// Verdict-toned values on hairline paper: Rust reads "allow" (archive-teal),
+// Python reads "warn" (amber), neutral stays ink.
 const toneClasses: Record<MetricCardTone, string> = {
-  default: "text-slate-900",
-  positive: "text-emerald-600",
-  warning: "text-amber-600",
+  default: "text-ink",
+  positive: "text-verdict-allow",
+  warning: "text-verdict-warn",
 };
 
 /** Compact single-metric card used on the benchmark dashboard. */
@@ -29,13 +28,19 @@ export function MetricCard({
   return (
     <Card>
       <CardContent className="p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+        <p className="text-xs font-medium uppercase tracking-wide text-ink-500">
           {label}
         </p>
-        <p className={cn("mt-1 text-2xl font-semibold", toneClasses[tone])}>
+        {/* Tabular mono figures: the receipt's number never shifts width. */}
+        <p
+          className={cn(
+            "nums mt-1.5 font-mono text-2xl font-semibold tracking-tight",
+            toneClasses[tone],
+          )}
+        >
           {value}
         </p>
-        {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
+        {hint ? <p className="mt-1 text-xs text-ink-500">{hint}</p> : null}
       </CardContent>
     </Card>
   );
