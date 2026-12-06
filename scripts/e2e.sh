@@ -14,16 +14,19 @@
 #     downloads kept stalling mid-extraction and leaving a stale
 #     __dirlock behind), so the default run needs NO cache entry at all.
 #   * This script still guards the bundled-chromium path
-#     (TV_E2E_CHANNEL=chromium): the pinned @playwright/test 1.48.0
-#     resolves to revision chromium-1140, so the completeness check is
-#     keyed to that exact revision folder, not to folder presence. The
-#     check requires the real chrome.exe AND the INSTALLATION_COMPLETE
-#     marker, so a half-extracted folder can never pass.
+#     (TV_E2E_CHANNEL=chromium): the pinned @playwright/test 1.65.2
+#     resolves to revision chromium-1255, which is present in the shared
+#     cache (the old 1.48.0 pin resolved chromium-1140, which was NOT —
+#     that was the Stage-1 blocking defect fixed in the design pass). The
+#     completeness check is keyed to that exact revision folder, not to
+#     folder presence. The check requires the real chrome.exe AND the
+#     INSTALLATION_COMPLETE marker, so a half-extracted folder can never
+#     pass.
 #
 # Usage:
 #   bash scripts/e2e.sh                       # default: system Chrome, zero downloads
 #   TV_E2E_CHANNEL=chromium bash scripts/e2e.sh
-#                                             # bundled chromium-1140 from the shared cache
+#                                             # bundled chromium-1255 from the shared cache
 #   bash scripts/e2e.sh --headed -g "home"    # extra args are passed to playwright test
 #
 # The suite needs the live stack: playwright.config.ts starts
@@ -35,7 +38,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 WEB_DIR="apps/web"
-PINNED_REVISION="chromium-1140" # @playwright/test 1.48.0 -> chromium 130.0.6723.31
+PINNED_REVISION="chromium-1255" # @playwright/test 1.65.2 -> chromium-1255 (in the shared cache)
 
 # Rule 1: the shared cache is the only cache we ever touch.
 if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then

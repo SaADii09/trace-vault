@@ -41,7 +41,9 @@ export default defineConfig({
       // scripts/e2e.sh guards this choice (shared-cache rules): it
       // proves the driver exists before the run, and
       // TV_E2E_CHANNEL=chromium switches to the bundled revision
-      // (chromium-1140) for machines without a system Chrome.
+      // (chromium-1255, present in the shared cache — the pin was bumped
+      // from 1.48.0/chromium-1140, which never resolved here, during the
+      // Task #23 Stage-1 blocking fix).
       use: {
         ...devices["Desktop Chrome"],
         channel: (process.env.TV_E2E_CHANNEL as "chrome" | "chromium") || "chrome",
